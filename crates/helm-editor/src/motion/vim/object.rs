@@ -5,7 +5,8 @@
 //! Word objects read a window at a time from the cursor and stop at the
 //! line's ends. Quote objects read the cursor's line from its start.
 //! Bracket objects read outward from the cursor, at most 1 MiB each way,
-//! and use the line index only for the block rule at the end. Paragraph
+//! then, if no pair encloses it, forward for the next pair, within the same
+//! 1 MiB, and use the line index only for the block rule at the end. Paragraph
 //! objects use a fixed number of line-index lookups per line they cross.
 
 use std::cell::Cell;
@@ -308,6 +309,19 @@ fn scan_window(p: usize) -> (usize, usize) {
     (p.saturating_sub(PAIR_SCAN), p.saturating_add(PAIR_SCAN))
 }
 
+/// Why [`find_pair`] found no pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Miss {
+    /// No unmatched opening bracket comes before the scan's start, as far
+    /// back as the window reaches, and none is at it: no pair encloses it.
+    /// Vim 9.1 then looks for a pair after it (T-115).
+    Unopened,
+    /// An opening bracket was found but its pair wasn't: fewer than `n`
+    /// pairs enclose the start, or the `n`th opening bracket has no closing
+    /// one inside the window. Vim 9.1 looks no further.
+    Unmatched,
+}
+
 /// The `n`th pair of `open` and `close` out from `p`, as the offsets of its
 /// two brackets, with both inside `window`. With `on`, an opening bracket
 /// at `p` is the first pair's, as for a cursor on it. Without, the scan
@@ -326,7 +340,7 @@ fn find_pair(
     close: char,
     on: bool,
     (floor, ceiling): (usize, usize),
-) -> Option<(usize, usize)> {
+) -> Result<(usize, usize), Miss> {
     // The opening bracket: the one at `p`, or the `n`th unmatched one
     // before it.
     let mut found = usize::from(on && char_at(buffer, reads, p) == Some(open));
@@ -345,15 +359,42 @@ fn find_pair(
             }
             true
         };
+        // A reader can read a few bytes before its floor (see `closing`),
+        // so an opening bracket there counts as none.
+        let missed = |found: usize| {
+            if found == 0 {
+                Miss::Unopened
+            } else {
+                Miss::Unmatched
+            }
+        };
         while found < n {
             back.skip_while(keep);
-            back.peek()?;
+            if back.peek().is_none() {
+                return Err(missed(found));
+            }
             back.advance();
+            if back.offset() < floor {
+                return Err(missed(found));
+            }
             found += 1;
         }
         o = back.offset();
     }
-    // Its closing bracket.
+    let c = closing(buffer, reads, o, open, close, ceiling).ok_or(Miss::Unmatched)?;
+    Ok((o, c))
+}
+
+/// The closing bracket of the opening one at `o`, if it starts before
+/// `ceiling`.
+fn closing(
+    buffer: &Buffer,
+    reads: &mut Reads,
+    o: usize,
+    open: char,
+    close: char,
+    ceiling: usize,
+) -> Option<usize> {
     let after = o + open.len_utf8();
     let budget = ceiling.saturating_sub(after);
     let mut ahead = Forward::bounded(buffer, &mut reads.forward, after, WINDOW, budget);
@@ -373,13 +414,86 @@ fn find_pair(
     let c = ahead.offset();
     // A reader reads at least 4 bytes per window, so it can read a few
     // bytes past its limit, and a window ends on a char boundary. So check
-    // both brackets against the window here. Any pair further out is also
+    // the bracket against the window here. Any pair further out is also
     // outside it, so this never drops a pair inside the window.
-    (o >= floor && c < ceiling).then_some((o, c))
+    (c < ceiling).then_some(c)
+}
+
+/// The pair Vim 9.1 takes after `from` when none encloses the cursor
+/// (T-115), with both brackets before `ceiling`. The scan counts a depth
+/// from 0 at `from`: each `open` adds one and each `close` takes one away,
+/// so it can go below 0. The pair is the first `open` that brings the
+/// depth to `n`, with its closing bracket; if that one has none, there is
+/// no pair. So `di(` takes the first pair after the cursor, `d2i(` the
+/// first pair one level inside another, and a `close` after the cursor
+/// puts the pairs right after it out of reach.
+fn pair_after(
+    buffer: &Buffer,
+    reads: &mut Reads,
+    from: usize,
+    n: usize,
+    open: char,
+    close: char,
+    ceiling: usize,
+) -> Option<(usize, usize)> {
+    let target = isize::try_from(n).unwrap_or(isize::MAX);
+    let o = {
+        let budget = ceiling.saturating_sub(from);
+        let mut ahead = Forward::bounded(buffer, &mut reads.forward, from, WINDOW, budget);
+        let depth = Cell::new(0isize);
+        ahead.skip_while(|c| {
+            if c == open {
+                if depth.get() + 1 == target {
+                    return false;
+                }
+                depth.set(depth.get() + 1);
+            } else if c == close {
+                depth.set(depth.get() - 1);
+            }
+            true
+        });
+        ahead.peek()?;
+        ahead.offset()
+    };
+    if o >= ceiling {
+        return None;
+    }
+    let c = closing(buffer, reads, o, open, close, ceiling)?;
+    Some((o, c))
+}
+
+/// The pair a bracket object takes from `p`: the `n`th out from it, or,
+/// if no pair encloses it, the pair after the char at `p` (T-115). With
+/// `on`, `p` is a cursor, so an opening bracket at `p` is the first pair's.
+/// Without, `p` is the first char of a longer visual selection.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is one part of the scan"
+)]
+fn enclosing_or_after(
+    buffer: &Buffer,
+    reads: &mut Reads,
+    p: usize,
+    n: usize,
+    open: char,
+    close: char,
+    on: bool,
+    window: (usize, usize),
+) -> Option<((usize, usize), bool)> {
+    match find_pair(buffer, reads, p, n, open, close, on, window) {
+        Ok(pair) => Some((pair, false)),
+        Err(Miss::Unmatched) => None,
+        Err(Miss::Unopened) => {
+            char_at(buffer, reads, p)?;
+            let from = after(buffer, reads, p);
+            pair_after(buffer, reads, from, n, open, close, window.1).map(|pair| (pair, true))
+        }
+    }
 }
 
 /// A bracket object from `p` with count `n`: the `n`th pair of `open` and
-/// `close` out from the cursor.
+/// `close` out from the cursor, or the pair Vim 9.1 takes after it when
+/// none encloses it.
 fn pair(
     buffer: &Buffer,
     reads: &mut Reads,
@@ -389,7 +503,7 @@ fn pair(
     open: char,
     close: char,
 ) -> Option<Span> {
-    let (o, c) = find_pair(buffer, reads, p, n, open, close, true, scan_window(p))?;
+    let ((o, c), _) = enclosing_or_after(buffer, reads, p, n, open, close, true, scan_window(p))?;
     if inner {
         inside(buffer, reads, o + open.len_utf8(), c)
     } else {
@@ -434,6 +548,11 @@ fn inside(buffer: &Buffer, reads: &mut Reads, after: usize, c: usize) -> Option<
 /// selection and is more than one char, it moves out one pair, so `vi(i(`
 /// grows too. Gives the new selection's first and last chars, in that
 /// order, or `None` if there is no such pair.
+///
+/// With no pair out from before `lo`, the pair is the one after `lo`, as
+/// for a cursor (T-115). Then `i` doesn't move out: if that pair's inside
+/// lies within the selection and is more than one char, there is no pair,
+/// as Vim 9.1 does when measured.
 pub(crate) fn grow_pair(
     buffer: &Buffer,
     reads: &mut Reads,
@@ -446,7 +565,8 @@ pub(crate) fn grow_pair(
     };
     let window = scan_window(lo);
     let n = count.unwrap_or(1).max(1);
-    let (mut o, mut c) = find_pair(buffer, reads, lo, n, open, close, false, window)?;
+    let ((mut o, mut c), forward) =
+        enclosing_or_after(buffer, reads, lo, n, open, close, false, window)?;
     loop {
         if !object.inner {
             let span = Span::Chars(o..c + close.len_utf8());
@@ -457,7 +577,10 @@ pub(crate) fn grow_pair(
         if first < lo || last > hi || first == last {
             return Some((first, last));
         }
-        (o, c) = find_pair(buffer, reads, o, 1, open, close, false, window)?;
+        if forward {
+            return None;
+        }
+        (o, c) = find_pair(buffer, reads, o, 1, open, close, false, window).ok()?;
     }
 }
 

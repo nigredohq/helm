@@ -372,20 +372,25 @@
 //! Visual-mode `d` and `c` weren't part of that run.
 //!
 //! T-114 measured bracket objects from longer visual selections, escaped
-//! quotes and the bracket scan's cap in the same Vim, and found these
-//! differences. The first is Khakha's choice; the others follow the rules
-//! above:
+//! quotes and the bracket scan's cap in the same Vim, and T-115 the pair
+//! after the cursor. They found these differences. The first two are
+//! Khakha's choice; the others follow the rules above:
 //!
 //! - The bracket scan stops 1 MiB from where it starts and finds no pair
 //!   (Khakha's answer on PR #42). Vim reads the whole text, so `di(` with a
-//!   bracket 2 MiB away deletes in Vim and does nothing here.
-//! - With no pair around the cursor, Vim looks for the next pair after
-//!   it, even on a later line, and here a bracket object finds nothing.
-//!   `di(` from `b` in `a b (c) d` leaves `a b () d` in Vim and changes
-//!   nothing here. In a visual mode Vim does the same when no pair is out
-//!   from the selection's start, and can select a pair inside the
-//!   selection: `va(a(a(` from `c` in `f(a(bc)d)e` leaves `(bc)` selected
-//!   in Vim, and `(a(bc)d)` stays selected here.
+//!   bracket 2 MiB away deletes in Vim and does nothing here. That holds
+//!   for a pair after the cursor too (T-115).
+//! - Since the scan back stops at 1 MiB, an opening bracket further back
+//!   doesn't stop the look forward. With `(`, then 1 MiB of `x`, then
+//!   `a (b))`, `di(` from `a` empties the outer pair in Vim and deletes
+//!   `b` here. With no `)` at the end, Vim finds nothing and Helm still
+//!   deletes `b`.
+//! - An `i` bracket object whose pair is empty finds nothing here, so the
+//!   cursor stays and `c` types where it is. Vim moves the cursor onto the
+//!   closing bracket, and `c` types between the brackets: from `a` in
+//!   `a () b`, `di(` leaves the cursor on `)` in Vim and on `a` here, and
+//!   `ci(X<Esc>` leaves `a (X) b` in Vim and `Xa () b` here. The same holds
+//!   for a cursor on the opening bracket of `()`.
 //! - With no unescaped quote before the cursor, Vim takes the line's first
 //!   quote as the opening one even if it is escaped. `di"` from `a` in
 //!   `x\"a"b"` leaves `x\""b"` in Vim. Here the escaped quote doesn't
@@ -455,6 +460,20 @@
 //! its brackets are in the 1 MiB before that point or the 1 MiB from it on,
 //! and a scan that reaches either end without its bracket finds no pair.
 //!
+//! **No pair around the cursor** (T-115, as Vim 9.1 does). When no opening
+//! bracket before the cursor is unmatched, back to the window's start, and
+//! the cursor isn't on one, the object takes a pair after the cursor's
+//! char, even on a later line. Counting from 0 there, each opening bracket
+//! adds one and each closing one takes one away, and the pair is the first
+//! opening bracket that brings the count to `n`, with its closing bracket.
+//! So `di(` from `b` in `a b (c) d` leaves `a b () d`, `d2i(` takes the
+//! first pair one level inside another, and a closing bracket right after
+//! the cursor puts the pairs after it out of reach: `di(` from `a` in
+//! `a) (b)` finds nothing. If that opening bracket has no closing one in
+//! the window, there is no pair. An unmatched opening bracket before the
+//! cursor, or fewer than `n` pairs around it, also finds nothing, without
+//! looking forward.
+//!
 //! **Quotes.** Only within the cursor's line. A quote right after an odd
 //! number of backslashes doesn't count; after an even number, the
 //! backslashes escape each other and the quote counts (T-114, as Vim 9.1
@@ -487,8 +506,12 @@
 //! a bracket there isn't that pair's, and it gives the `n`th pair out:
 //! `a` selects that pair, and `i` its inside, moving out one pair at a
 //! time while the inside lies within the selection and is more than one
-//! char. So `va(a(` and `vi(i(` grow to the next pair out. The selection
-//! then runs forward, from the pair's first char to its last. `ip` and
+//! char. So `va(a(` and `vi(i(` grow to the next pair out. With no pair
+//! out from before the first char, the pair is the one after that char, as
+//! for a cursor (T-115), and `i` doesn't move out from it: if its inside
+//! lies within the selection and is more than one char, the object finds
+//! nothing. So `va(a(a(` from `c` in `f(a(bc)d)e` selects `(bc)`. The
+//! selection then runs forward, from the pair's first char to its last. `ip` and
 //! `ap` switch to visual-line mode and the rest to visual mode, by the
 //! binding's `then_mode`, even when the object finds nothing; then the
 //! selection doesn't change. A visual end is never the line break of a
