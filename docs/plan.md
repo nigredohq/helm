@@ -167,7 +167,7 @@ These are the tasks for Phases 0 and 1 and their follow-ups, in order. T-006 rec
 | T-112 | Group VS Code typing into undo steps | helm-editor | ED-2, ED-4 | T-109 |
 | T-114 | Follow up Khakha's answers to PR #42's open questions | helm-editor | ED-5, NF-1 | T-109 |
 
-Every task in the table is done except T-112, which is planned.
+Every task in the table is done.
 
 T-001 to T-004 have no product behavior to test, so their acceptance is that CI runs and fails a deliberately broken PR. From T-005 on, every task starts with its tests.
 
