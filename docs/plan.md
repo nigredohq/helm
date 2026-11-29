@@ -89,7 +89,7 @@ The phases build the editor from the bottom of the architecture up, so each one 
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff view | You build, test and commit without leaving Helm |
 | 7. Agents | ACP client, agent panel, multi-file diff review, apply as one undoable transaction | v1: a week of daily use instead of VS Code |
 
-Status, 28 November 2026: Phase 1's code is complete, with every task listed under "First tasks" merged except T-112, a planned follow-up.
+Status, 29 November 2026: Phase 1's code is complete, with every task listed under "First tasks" merged.
 
 Phase 1 stays headless on purpose: the rope and transaction code is where subtle bugs live, and it is easiest to test before rendering exists. Agent support comes last because it needs diffs, a terminal and diagnostics from the earlier phases. After v1, the likely next items are the Linux port, WASM plugins and a debugger.
 
