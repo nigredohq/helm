@@ -90,8 +90,9 @@ pub fn keymap() -> Keymap {
         ("cmd-backspace", cursor::DELETE_LINE_START),
         ("cmd-delete", cursor::DELETE_LINE_END),
     ];
-    let mut keymap =
-        Keymap::new(NAME, vec![Mode::new(MODE, Typing::Insert)]).expect("one mode, no duplicates");
+    let mut keymap = Keymap::new(NAME, vec![Mode::new(MODE, Typing::Insert)])
+        .expect("one mode, no duplicates")
+        .with_undo_grouping(crate::UndoGrouping::Typing);
     for (keys, command) in BINDINGS {
         let binding = Binding::run(keys, command).expect("the bindings above parse");
         keymap.bind(binding).expect("bindings name no mode");

@@ -223,6 +223,46 @@ pub struct Editor {
     /// The open undo group, if any, and the transaction its edits fold
     /// into once its first edit has applied one.
     group: Option<Option<TransactionId>>,
+    /// Who opens and closes undo groups (T-112).
+    grouping: UndoGrouping,
+    /// The time [`set_time`](Self::set_time) last gave.
+    now: Duration,
+    /// The open group's last edit's kind and time, when the open group is
+    /// a typing group. `None` while no group or an explicit one is open.
+    typing: Option<Last>,
+    /// Whether one of the nine moves changed the selections since the open
+    /// typing group's last edit.
+    moved: bool,
+}
+
+/// A typing group's last edit (T-112).
+#[derive(Clone, Copy, Debug)]
+struct Last {
+    kind: Kind,
+    at: Duration,
+}
+
+/// The kind of an editing command under [`UndoGrouping::Typing`] (T-112).
+/// Every edit without one is an other edit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Typing,
+    Backward,
+    Forward,
+}
+
+impl Kind {
+    /// The kind of a delete by `motion`.
+    fn of_delete(motion: Motion) -> Self {
+        match motion {
+            Motion::Left
+            | Motion::Up
+            | Motion::WordLeft
+            | Motion::LineStart
+            | Motion::TextStart => Self::Backward,
+            _ => Self::Forward,
+        }
+    }
 }
 
 /// An [`Editor`]'s identity (T-109). Vim's `.` record belongs to the
@@ -279,6 +319,10 @@ impl Clone for Editor {
             undone: self.undone.clone(),
             goals: self.goals.clone(),
             group: self.group,
+            grouping: self.grouping,
+            now: self.now,
+            typing: self.typing,
+            moved: self.moved,
         }
     }
 }
@@ -311,6 +355,15 @@ struct Record {
     after: Selections,
 }
 
+/// How a typing or deleting edit takes part in typing groups (T-112).
+#[derive(Clone, Copy, Debug)]
+struct Step {
+    kind: Kind,
+    /// Whether the edit always starts a typing group: a newline, or a
+    /// delete that takes a line break.
+    starts: bool,
+}
+
 /// Which way a command looks from each selection's head.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Direction {
@@ -334,6 +387,10 @@ impl Editor {
             undone: Vec::new(),
             goals: Vec::new(),
             group: None,
+            grouping: UndoGrouping::Explicit,
+            now: Duration::ZERO,
+            typing: None,
+            moved: false,
         }
     }
 
@@ -361,6 +418,9 @@ impl Editor {
     /// here; the next command clamps them.
     pub fn set_selections(&mut self, selections: Selections) {
         self.goals.clear();
+        if selections != self.selections {
+            self.moved = true;
+        }
         self.selections = selections;
     }
 
@@ -375,7 +435,7 @@ impl Editor {
         set: &mut BufferSet,
         text: &str,
     ) -> Result<Option<TransactionId>, EditorError> {
-        self.replace_each(set, text)
+        self.replace_each(set, text, false)
     }
 
     /// Inserts a line break at every selection, the same way
@@ -383,7 +443,7 @@ impl Editor {
     /// [`FileFormat::newline`] of this editor's format. No indentation is
     /// added.
     pub fn newline(&mut self, set: &mut BufferSet) -> Result<Option<TransactionId>, EditorError> {
-        self.replace_each(set, self.format.newline().as_str())
+        self.replace_each(set, self.format.newline().as_str(), true)
     }
 
     /// Backspace at every selection. A non-empty selection deletes its
@@ -400,7 +460,7 @@ impl Editor {
         &mut self,
         set: &mut BufferSet,
     ) -> Result<Option<TransactionId>, EditorError> {
-        self.delete_each(set, |buffer, selection| {
+        self.delete_each(set, Kind::Backward, |buffer, selection| {
             delete_range(buffer, selection, Direction::Backward)
         })
     }
@@ -413,7 +473,7 @@ impl Editor {
         &mut self,
         set: &mut BufferSet,
     ) -> Result<Option<TransactionId>, EditorError> {
-        self.delete_each(set, |buffer, selection| {
+        self.delete_each(set, Kind::Forward, |buffer, selection| {
             delete_range(buffer, selection, Direction::Forward)
         })
     }
@@ -463,7 +523,7 @@ impl Editor {
             }
             selections
         };
-        Ok(self.selections != old)
+        Ok(self.moved_from(&old))
     }
 
     /// Replaces the selections with every match of the primary's text
@@ -506,7 +566,7 @@ impl Editor {
             }
             None => clamped,
         };
-        Ok(self.selections != old)
+        Ok(self.moved_from(&old))
     }
 
     /// Adds a cursor on the line above every selection's head (ED-3, "add
@@ -542,7 +602,7 @@ impl Editor {
     pub fn undo(&mut self, set: &mut BufferSet) -> Result<Option<TransactionId>, EditorError> {
         let id = set.undo(self.buffer)?;
         self.goals.clear();
-        self.group = None;
+        self.end_undo_group();
         if let Some(record) = id.and_then(|id| self.history.get(&id)) {
             self.selections = record.before.clone();
             self.undone.push(record.id);
@@ -560,7 +620,7 @@ impl Editor {
     pub fn redo(&mut self, set: &mut BufferSet) -> Result<Option<TransactionId>, EditorError> {
         let id = set.redo(self.buffer)?;
         self.goals.clear();
-        self.group = None;
+        self.end_undo_group();
         if let Some(record) = id.and_then(|id| self.history.get(&id)) {
             self.selections = record.after.clone();
             self.undone.retain(|&undone| undone != record.id);
@@ -581,7 +641,9 @@ impl Editor {
     /// so cursors that land on one offset merge. The primary is the
     /// selection the old primary became.
     pub fn move_cursors(&mut self, set: &BufferSet, motion: Motion) -> Result<bool, EditorError> {
-        self.move_heads(set, motion, false)
+        let changed = self.move_heads(set, motion, false)?;
+        self.moved |= changed;
+        Ok(changed)
     }
 
     /// Extends every selection by `motion` (T-107): each head moves where
@@ -598,7 +660,9 @@ impl Editor {
         set: &BufferSet,
         motion: Motion,
     ) -> Result<bool, EditorError> {
-        self.move_heads(set, motion, true)
+        let changed = self.move_heads(set, motion, true)?;
+        self.moved |= changed;
+        Ok(changed)
     }
 
     /// Deletes from every cursor to where `motion` takes it (T-107), in one
@@ -619,7 +683,7 @@ impl Editor {
         motion: Motion,
     ) -> Result<Option<TransactionId>, EditorError> {
         let mut reads = Reads::default();
-        self.delete_each(set, |buffer, selection| {
+        self.delete_each(set, Kind::of_delete(motion), |buffer, selection| {
             if !selection.is_empty() {
                 return Some(selection.range());
             }
@@ -640,7 +704,7 @@ impl Editor {
             &mut self.selections,
             Selections::single(Selection::new(0, buffer.len_bytes())),
         );
-        Ok(self.selections != old)
+        Ok(self.moved_from(&old))
     }
 
     /// VS Code's Escape (T-107). With more than one selection, keeps only
@@ -658,19 +722,21 @@ impl Editor {
             Selection::cursor(primary.head)
         };
         let old = std::mem::replace(&mut self.selections, Selections::single(collapsed));
-        Ok(self.selections != old)
+        Ok(self.moved_from(&old))
     }
 
     /// Opens an undo group (T-108), as the type docs describe. If a group
     /// is already open, it ends first and a new one starts, so the next
     /// edit is a new undo step.
     pub fn begin_undo_group(&mut self) {
+        self.typing = None;
         self.group = Some(None);
     }
 
     /// Closes the open undo group (T-108), explicit or typing (T-112).
     /// Returns whether one was open. The next edit is a new undo step.
     pub fn end_undo_group(&mut self) -> bool {
+        self.typing = None;
         self.group.take().is_some()
     }
 
@@ -688,17 +754,16 @@ impl Editor {
     /// different value from the current one ends any open group, explicit
     /// or typing. The same value changes nothing. A new editor has
     /// [`UndoGrouping::Explicit`].
-    #[expect(
-        unused_variables,
-        reason = "T-112 interface stub; the implementation deletes this"
-    )]
     pub fn set_undo_grouping(&mut self, grouping: UndoGrouping) {
-        todo!()
+        if grouping != self.grouping {
+            self.grouping = grouping;
+            self.end_undo_group();
+        }
     }
 
     /// Who opens and closes this editor's undo groups (T-112).
     pub fn undo_grouping(&self) -> UndoGrouping {
-        todo!()
+        self.grouping
     }
 
     /// The time of the edits that follow (T-112), measured from any fixed
@@ -706,12 +771,8 @@ impl Editor {
     /// it. The editor never reads a clock: it compares this with the time
     /// of a typing group's last edit, under [`UndoGrouping::Typing`] only.
     /// Until the first call, every edit happens at time zero.
-    #[expect(
-        unused_variables,
-        reason = "T-112 interface stub; the implementation deletes this"
-    )]
     pub fn set_time(&mut self, now: Duration) {
-        todo!()
+        self.now = now;
     }
 }
 
@@ -723,13 +784,18 @@ impl Editor {
         })
     }
 
-    /// Replaces every selection with `text` in one transaction.
+    /// Replaces every selection with `text` in one transaction, as typing.
+    /// `newline` marks [`newline`](Self::newline), which always starts a
+    /// typing group.
     fn replace_each(
         &mut self,
         set: &mut BufferSet,
         text: &str,
+        newline: bool,
     ) -> Result<Option<TransactionId>, EditorError> {
-        let before = clamp(self.buffer_in(set)?, &self.selections);
+        let buffer = self.buffer_in(set)?;
+        self.note_other_moves();
+        let before = clamp(buffer, &self.selections);
         self.goals.clear();
         self.selections = before.clone();
         if text.is_empty() && before.as_slice().iter().all(Selection::is_empty) {
@@ -750,17 +816,24 @@ impl Editor {
             removed += range.len();
         }
         let after = normal(cursors, before.primary_index());
-        Ok(Some(self.apply(set, transaction, before, after)))
+        let step = Step {
+            kind: Kind::Typing,
+            starts: newline,
+        };
+        Ok(Some(self.apply_step(set, transaction, before, after, step)))
     }
 
     /// Deletes the range `range_of` gives each selection, in one
-    /// transaction. `None` deletes nothing at that selection.
+    /// transaction of kind `kind`. `None` deletes nothing at that
+    /// selection.
     fn delete_each(
         &mut self,
         set: &mut BufferSet,
+        kind: Kind,
         mut range_of: impl FnMut(&Buffer, Selection) -> Option<Range<usize>>,
     ) -> Result<Option<TransactionId>, EditorError> {
         let buffer = self.buffer_in(set)?;
+        self.note_other_moves();
         self.goals.clear();
         let before = clamp(buffer, &self.selections);
         self.selections = before.clone();
@@ -803,18 +876,105 @@ impl Editor {
             })
             .collect();
         let after = normal(cursors, before.primary_index());
+        // Only a delete that may join a typing group needs the line-break
+        // rule, so explicit grouping skips the lookups.
+        let starts = self.typing.is_some()
+            && joined.iter().any(|range| {
+                buffer.byte_to_line(range.start).ok() != buffer.byte_to_line(range.end).ok()
+            });
         let transaction = joined
             .into_iter()
             .map(|range| Edit::delete(self.buffer, range))
             .collect();
-        Ok(Some(self.apply(set, transaction, before, after)))
+        let step = Step { kind, starts };
+        Ok(Some(self.apply_step(set, transaction, before, after, step)))
+    }
+
+    /// Whether the selections changed from `old`, recording a move if
+    /// they did (T-112). Each of the nine moves reports through this or
+    /// sets `moved` itself.
+    fn moved_from(&mut self, old: &Selections) -> bool {
+        let changed = self.selections != *old;
+        self.moved |= changed;
+        changed
+    }
+
+    /// Under an open typing group, records a move if the selections differ
+    /// from those just after the group's last edit (T-112). That catches
+    /// changes made outside the nine moves, such as Vim's motions. It runs
+    /// before clamping, so clamping is never a move.
+    fn note_other_moves(&mut self) {
+        if self.typing.is_none() || self.moved {
+            return;
+        }
+        if let Some(Some(id)) = self.group
+            && self
+                .history
+                .get(&id)
+                .is_some_and(|record| record.after != self.selections)
+        {
+            self.moved = true;
+        }
+    }
+
+    /// Applies `transaction` as an other edit (T-112), such as one of
+    /// Vim's. Under [`UndoGrouping::Typing`] it first ends an open typing
+    /// group, so the edit is its own step and leaves no group open. An
+    /// explicit group stays open and the edit folds into it.
+    fn apply(
+        &mut self,
+        set: &mut BufferSet,
+        transaction: Transaction,
+        before: Selections,
+        after: Selections,
+    ) -> TransactionId {
+        if self.grouping == UndoGrouping::Typing && self.typing.is_some() {
+            // An other edit ends the typing group and leaves none open.
+            self.end_undo_group();
+        }
+        self.apply_in_group(set, transaction, before, after)
+    }
+
+    /// Applies a typing or deleting edit. Under [`UndoGrouping::Typing`]
+    /// with no explicit group open, it first decides by the "Typing
+    /// groups" rules whether the edit joins the open typing group or
+    /// starts a new one, and then records it as the group's last edit.
+    fn apply_step(
+        &mut self,
+        set: &mut BufferSet,
+        transaction: Transaction,
+        before: Selections,
+        after: Selections,
+        step: Step,
+    ) -> TransactionId {
+        let explicit = self.group.is_some() && self.typing.is_none();
+        if self.grouping != UndoGrouping::Typing || explicit {
+            return self.apply_in_group(set, transaction, before, after);
+        }
+        let joins = !step.starts
+            && !self.moved
+            && self.typing.is_some_and(|last| {
+                last.kind == step.kind
+                    // A time earlier than the last edit's is no pause.
+                    && self.now.saturating_sub(last.at) < Self::TYPING_PAUSE
+            });
+        if !joins {
+            self.group = Some(None);
+        }
+        let id = self.apply_in_group(set, transaction, before, after);
+        self.typing = Some(Last {
+            kind: step.kind,
+            at: self.now,
+        });
+        self.moved = false;
+        id
     }
 
     /// Applies `transaction`, which this editor built from `before`, and
     /// moves to `after`. In an open undo group whose first edit is done,
     /// amends the group's transaction instead, and applies a new one only
     /// if `amend` refuses.
-    fn apply(
+    fn apply_in_group(
         &mut self,
         set: &mut BufferSet,
         transaction: Transaction,
@@ -921,7 +1081,7 @@ impl Editor {
             }
         }
         self.selections = normal(list, primary);
-        Ok(self.selections != old)
+        Ok(self.moved_from(&old))
     }
 }
 

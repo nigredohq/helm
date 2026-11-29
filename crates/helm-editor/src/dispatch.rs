@@ -492,6 +492,7 @@ impl Dispatcher {
     ) -> Result<Resolution, CommandError> {
         let resolution = self.resolve(state, event, contexts);
         if let Resolution::Run(invocation) = &resolution {
+            editor.set_undo_grouping(self.keymap.undo_grouping());
             self.registry.run(invocation, editor, set)?;
         }
         Ok(resolution)
@@ -524,6 +525,7 @@ impl Dispatcher {
         let resolution = self.resolve(state, event, contexts);
         let requests = match &resolution {
             Resolution::Run(invocation) => {
+                editor.set_undo_grouping(self.keymap.undo_grouping());
                 self.registry.run_in(invocation, editor, set, session)?
             }
             _ => Vec::new(),

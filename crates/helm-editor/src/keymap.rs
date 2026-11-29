@@ -233,6 +233,8 @@ pub struct Keymap {
     /// the keystroke, in the order they were added. Resolving a key only
     /// looks at one of these lists, not every binding.
     by_first_key: HashMap<Keystroke, Vec<usize>>,
+    /// The undo grouping the dispatcher gives each editor (T-112).
+    grouping: UndoGrouping,
 }
 
 impl Keymap {
@@ -261,6 +263,7 @@ impl Keymap {
             modes,
             bindings: Vec::new(),
             by_first_key: HashMap::new(),
+            grouping: UndoGrouping::Explicit,
         })
     }
 
@@ -308,18 +311,14 @@ impl Keymap {
     /// [`UndoGrouping`] [`Dispatcher::dispatch`](crate::Dispatcher::dispatch)
     /// gives each editor before running a command. [`Keymap::new`] gives
     /// [`UndoGrouping::Explicit`].
-    #[expect(
-        unused_variables,
-        unused_mut,
-        reason = "T-112 interface stub; the implementation deletes this"
-    )]
     pub fn with_undo_grouping(mut self, grouping: UndoGrouping) -> Self {
-        todo!()
+        self.grouping = grouping;
+        self
     }
 
     /// This keymap's undo grouping (T-112).
     pub fn undo_grouping(&self) -> UndoGrouping {
-        todo!()
+        self.grouping
     }
 
     /// Whether any mode's typing is [`Typing::Count`].
