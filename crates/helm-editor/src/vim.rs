@@ -390,7 +390,18 @@
 //!   closing bracket, and `c` types between the brackets: from `a` in
 //!   `a () b`, `di(` leaves the cursor on `)` in Vim and on `a` here, and
 //!   `ci(X<Esc>` leaves `a (X) b` in Vim and `Xa () b` here. The same holds
-//!   for a cursor on the opening bracket of `()`.
+//!   for a cursor on the opening bracket of `()`, and for a pair with only
+//!   a line break inside: from `a` in `"a\n(\n)"`, `ci(X<Esc>` leaves
+//!   `"a\n(\nX)"` in Vim and `"Xa\n(\n)"` here.
+//! - Vim's `:help d` exception, above, holds for `a` bracket objects too,
+//!   and with T-115 also for a pair after the cursor: `da(` from `a` in
+//!   `"a\n (\nb\n)\nc"` leaves `"a\nc"` in Vim and `"a\n \nc"` here.
+//! - A change whose object or motion finds nothing is still the last
+//!   change here, so `.` runs it again. In Vim `.` runs the last change
+//!   that did something: from `x` in `xyz (a`, `xda(.` leaves `z (a` in
+//!   Vim and `yz (a` here. With T-115, more of those repeats find a pair:
+//!   from `a` in `a) b (c)`, `da(W.` leaves `a) b ` here, and in Vim only
+//!   moves the cursor to `b`.
 //! - With no unescaped quote before the cursor, Vim takes the line's first
 //!   quote as the opening one even if it is escaped. `di"` from `a` in
 //!   `x\"a"b"` leaves `x\""b"` in Vim. Here the escaped quote doesn't
@@ -511,9 +522,9 @@
 //! for a cursor (T-115), and `i` doesn't move out from it: if its inside
 //! lies within the selection and is more than one char, the object finds
 //! nothing. So `va(a(a(` from `c` in `f(a(bc)d)e` selects `(bc)`. The
-//! selection then runs forward, from the pair's first char to its last. `ip` and
-//! `ap` switch to visual-line mode and the rest to visual mode, by the
-//! binding's `then_mode`, even when the object finds nothing; then the
+//! selection then runs forward, from the pair's first char to its last.
+//! `ip` and `ap` switch to visual-line mode and the rest to visual mode, by
+//! the binding's `then_mode`, even when the object finds nothing; then the
 //! selection doesn't change. A visual end is never the line break of a
 //! line with text (T-108), so an object range that ends right after such
 //! a break selects up to the char before it.

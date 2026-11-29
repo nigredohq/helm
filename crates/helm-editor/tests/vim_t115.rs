@@ -236,14 +236,16 @@ fn the_pair_after_the_cursor_must_end_inside_the_window() {
 fn a_count_after_the_cursor_shares_the_window() {
     // The inner pair ends on the window's last byte and the outer `)` is
     // at its end. `d2i(` takes the inner pair, which needs no outer `)`,
-    // and `di(` finds no pair.
+    // as in Vim 9.1, and `di(` finds no pair, where Vim empties the outer
+    // pair and leaves `a ()`.
     let text = format!("|a ({}(b))", "x".repeat(MIB - 6));
     let mut v = Vim::new(&text);
     v.keys("di(");
     assert_eq!(v.text().len(), MIB + 1);
     v.keys("d2i(");
     assert_eq!(v.text().len(), MIB);
-    // The inner `)` at the window's end: no pair for `d2i(`.
+    // The inner `)` at the window's end: no pair for `d2i(`. Vim deletes
+    // `b`.
     let text = format!("|a ({}(b))", "x".repeat(MIB - 5));
     let mut v = Vim::new(&text);
     v.keys("d2i(");
@@ -253,6 +255,7 @@ fn a_count_after_the_cursor_shares_the_window() {
 #[test]
 fn a_char_across_the_windows_end_hides_the_closing_bracket_after_it() {
     // The window ends inside `é` or `中`, and `)` comes right after it.
+    // Vim 9.1 empties the pair and leaves `a()`.
     for wide in ["é", "中"] {
         let text = format!("|a({}{wide})", "x".repeat(MIB - 3));
         let mut v = Vim::new(&text);
@@ -279,7 +282,8 @@ fn an_opening_bracket_past_the_window_doesnt_stop_the_look_forward() {
         assert_eq!(v.text().len(), MIB + 5 + close.len(), "{close:?}");
         assert!(v.text().ends_with(&format!("a (){close}")), "{close:?}");
     }
-    // The same from a visual selection's start.
+    // The same from a visual selection's start. Vim finds no pair, keeps
+    // the selection, and `d` deletes `a `.
     let text = format!("({}|a (b)", "x".repeat(MIB));
     let mut v = Vim::new(&text);
     v.keys("vla(d");
@@ -292,9 +296,28 @@ fn a_bracket_object_on_an_empty_pair_after_the_cursor_finds_nothing() {
     // nothing, so the cursor stays and `c` types where it is. Vim 9.1 moves
     // the cursor onto `)` and leaves `a (|) b`, and `ci(X<Esc>` leaves
     // `a (|X) b`.
+    // So does a pair with only a line break inside: Vim leaves the cursor
+    // on `)`, and `ci(X<Esc>` leaves `"a\n(\n|X)"`.
     table(&[
         ("|a () b", "di(", "|a () b"),
         ("|a () b", "ci(X<esc>", "|Xa () b"),
         ("|a () b", "da(", "a | b"),
+        ("|a\n(\n)", "di(", "|a\n(\n)"),
+        ("|a\n(\n)", "ci(X<esc>", "|Xa\n(\n)"),
     ]);
+}
+
+#[test]
+fn an_a_bracket_object_across_lines_stays_charwise() {
+    // Helm's rule where Vim differs, as `vim.rs` lists: Vim's `:help d`
+    // exception makes this `da(` linewise and leaves `"a\n|c"`.
+    table(&[("|a\n (\nb\n)\nc", "da(", "a\n| \nc")]);
+}
+
+#[test]
+fn dot_repeats_a_change_that_found_nothing() {
+    // Helm's rule where Vim differs, as `vim.rs` lists: the `da(` that
+    // found nothing is the last change, and from `b` it takes `(c)`. In
+    // Vim 9.1 `.` has no change to repeat and leaves `"a) |b (c)"`.
+    table(&[("|a) b (c)", "da(W.", "a) b| ")]);
 }
