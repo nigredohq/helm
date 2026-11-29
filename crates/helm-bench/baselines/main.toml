@@ -11,246 +11,270 @@
 # deletes the artifact.
 
 [source]
-commit = "76383445740de2939e326cca9a0aafb783312f51"
-artifact = "criterion-76383445740de2939e326cca9a0aafb783312f51"
-artifact_id = 15251580778
-artifact_digest = "sha256:d5f17f14d1d6827ca2057afd2dfa8aab14a901fa579958cb9650a2c9dc33daa7"
-artifact_created = "2026-11-28T06:08:00Z"
-run = "https://github.com/shubhook/helm/actions/runs/46114546765"
-job = "https://github.com/shubhook/helm/actions/runs/46114546765/job/140885325792"
+commit = "bc495ec60bf8afd43caf59e4b8704c09e0472fe6"
+artifact = "criterion-bc495ec60bf8afd43caf59e4b8704c09e0472fe6"
+artifact_id = 15311413433
+artifact_digest = "sha256:54a1b42c18d7bdc785bf7da59b95a18c76a75011332fca2953b83946d4a6b38d"
+artifact_created = "2026-11-29T12:57:54Z"
+run = "https://github.com/shubhook/helm/actions/runs/46264206860"
+job = "https://github.com/shubhook/helm/actions/runs/46264206860/job/141350405381"
 runner_label = "ubuntu-latest"
-runner_name = "GitHub Actions 1000002127"
+runner_name = "GitHub Actions 1000002340"
 runner_image = "ubuntu-26.04 20261122.9.1"
 bench_flags = "--warm-up-time 3 --measurement-time 10"
 
 [benchmarks."amend/type_100_chars_undo_10mb"]
-mean = 114553.66309467185
-mean_lower = 113849.16708403126
-mean_upper = 115596.94470604073
-median = 113673.97741198752
-median_lower = 113584.6885026738
-median_upper = 113830.44938440493
+mean = 85926.93809749829
+mean_lower = 85422.65946701379
+mean_upper = 86549.79608446044
+median = 85095.11425262442
+median_lower = 85028.84104991167
+median_upper = 85282.904432905
 
 [benchmarks."cursor/down_up_1000_cursors_10mb"]
-mean = 384509.54081235686
-mean_lower = 383846.2105135197
-mean_upper = 385213.1460004934
-median = 383871.75826866226
-median_lower = 383357.5
-median_upper = 384433.8645833333
+mean = 289709.36843087355
+mean_lower = 288755.9097910006
+mean_upper = 290870.6540023183
+median = 289454.09100427054
+median_lower = 288754.64965986396
+median_upper = 290093.8424908425
 
 [benchmarks."cursor/word_right_1000_cursors_10mb"]
-mean = 303758.9455153547
-mean_lower = 302973.1117818651
-mean_upper = 304736.0187157881
-median = 303106.4563909775
-median_lower = 302541.44392230577
-median_upper = 303948.15855573
+mean = 207925.6859288899
+mean_lower = 207218.35604899965
+mean_upper = 208857.6240466294
+median = 207408.02038818563
+median_lower = 206720.12191780822
+median_upper = 208003.65078222778
 
 [benchmarks."editor/type_undo_1000_cursors_10mb"]
-mean = 1450141.0145079705
-mean_lower = 1447510.9587424137
-mean_upper = 1453429.602716155
-median = 1447481.8622560976
-median_lower = 1445287.576923077
-median_upper = 1449884.6764705882
+mean = 1161162.9767269432
+mean_lower = 1160065.1100679697
+mean_upper = 1162521.1715474857
+median = 1160214.1666666665
+median_lower = 1159509.763068182
+median_upper = 1161151.7029569892
 
 [benchmarks."encoding/decode_encode_bom_10mb"]
-mean = 13096228.36125
-mean_lower = 13042092.951
-mean_upper = 13150187.27159375
-median = 13093774.5625
-median_lower = 13065370.3125
-median_upper = 13137307.75
+mean = 10336838.645000003
+mean_lower = 10300810.575125
+mean_upper = 10371876.253375003
+median = 10361606.25
+median_lower = 10319859.1
+median_upper = 10433834.7
 
 [benchmarks."keymap/resolve_10k_keys_300_bindings"]
-mean = 969794.9151141001
-mean_lower = 965743.5034895045
-mean_upper = 975513.3844799802
-median = 964361.8683127572
-median_lower = 962930.4540229886
-median_upper = 965882.2777777778
+mean = 802649.0363944462
+mean_lower = 801907.2368388586
+mean_upper = 803529.1663338748
+median = 802175.256102212
+median_lower = 801707.6666666666
+median_upper = 802541.2543498168
 
 [benchmarks."snapshots/apply_undo_holding_snapshot_10mb"]
-mean = 1765.511010921179
-mean_lower = 1761.7100402304702
-mean_upper = 1770.0190739367897
-median = 1760.6453701221328
-median_lower = 1758.4309092940125
-median_upper = 1763.2657745807442
+mean = 1438.966230338967
+mean_lower = 1436.9012310533528
+mean_upper = 1441.4636290508122
+median = 1437.9281995055358
+median_lower = 1437.162461824459
+median_upper = 1439.1072593070335
 
 [benchmarks."snapshots/snapshot_1024x_10mb"]
-mean = 19259.357295798036
-mean_lower = 19222.527841146522
-mean_upper = 19297.675545134938
-median = 19159.552447552447
-median_lower = 19134.581014729953
-median_upper = 19196.675721153846
+mean = 16821.131876279338
+mean_lower = 16766.173132436124
+mean_upper = 16877.18875190884
+median = 16723.856686777275
+median_lower = 16677.379562114198
+median_upper = 16784.22473527569
 
 [benchmarks."text/byte_to_line_10mb"]
-mean = 223197.58947628268
-mean_lower = 222961.5890413108
-mean_upper = 223463.75430118322
-median = 222886.94000335177
-median_lower = 222706.17432950193
-median_upper = 223059.17304189436
+mean = 128008.30165961685
+mean_lower = 127769.6698012059
+mean_upper = 128333.88863075805
+median = 127750.12721354167
+median_lower = 127669.35869565218
+median_upper = 127826.05847222221
 
 [benchmarks."text/insert_middle_10mb"]
-mean = 3804.3974813618597
-mean_lower = 3701.5248510551223
-mean_upper = 3885.219730416588
-median = 3874.4836185896916
-median_lower = 3849.733026874116
-median_upper = 3896.324010354332
+mean = 3552.833838235673
+mean_lower = 3455.0184852462394
+mean_upper = 3629.117277513102
+median = 3639.3279400842343
+median_lower = 3626.2399811218984
+median_upper = 3656.4787621359224
 
 [benchmarks."text/utf16_to_byte_10mb"]
-mean = 533550.8548821853
-mean_lower = 532622.1481991179
-mean_upper = 534791.7186304447
-median = 532349.3372395833
-median_lower = 531951.2146952105
-median_upper = 532919.13125
+mean = 386345.68237237
+mean_lower = 385914.22283451376
+mean_upper = 386858.4497214797
+median = 385998.9499846814
+median_lower = 385702.4479166667
+median_upper = 386378.22222222225
 
 [benchmarks."transactions/apply_undo_100_edits_10mb"]
-mean = 84966.6989146236
-mean_lower = 84682.30153000957
-mean_upper = 85321.07266554372
-median = 84756.85851142225
-median_lower = 84557.88326384753
-median_upper = 84857.29468599033
+mean = 65246.9005553089
+mean_lower = 65181.0865587166
+mean_upper = 65339.90526173657
+median = 65159.662498898586
+median_lower = 65139.27156199678
+median_upper = 65189.70601851852
+
+[benchmarks."typing/type_100_chars_undo_10mb"]
+mean = 115117.18468355841
+mean_lower = 114893.96054053187
+mean_upper = 115467.35853108291
+median = 114913.88242446435
+median_lower = 114830.29586563307
+median_upper = 115007.36728395062
+
+[benchmarks."typing/type_10_chars_undo_1000_cursors_10mb"]
+mean = 11244922.771111112
+mean_lower = 11237685.949166674
+mean_upper = 11253059.055944445
+median = 11240303.888888888
+median_lower = 11234982.222222224
+median_upper = 11246124.0
+
+[benchmarks."typing/vscode_session_undo_10mb"]
+mean = 23958.193478103756
+mean_lower = 23906.193860684238
+mean_upper = 24026.30535935884
+median = 23885.489636591476
+median_lower = 23855.88619019869
+median_upper = 23913.29219187675
 
 [benchmarks."vim/counted_dollar_1000_cursors_10mb"]
-mean = 738460.0192339644
-mean_lower = 737126.4111976109
-mean_upper = 739939.1445761673
-median = 737158.816919192
-median_lower = 736571.4221611721
-median_upper = 737666.0002081252
+mean = 583883.1065907577
+mean_lower = 583085.3679663314
+mean_upper = 584768.5350002899
+median = 583867.3084323712
+median_lower = 583127.359962406
+median_upper = 584573.9222834734
 
 [benchmarks."vim/counted_j_k_1000_cursors_10mb"]
-mean = 1545568.1554318082
-mean_lower = 1541400.1034588052
-mean_upper = 1552201.184959874
-median = 1540748.4592086836
-median_lower = 1539892.2259140317
-median_upper = 1541823.3900574502
+mean = 1302048.1285511444
+mean_lower = 1299125.556856396
+mean_upper = 1305886.9865511407
+median = 1298207.6741947427
+median_lower = 1296955.0363049095
+median_upper = 1300822.072580645
 
 [benchmarks."vim/d3w_undo_1000_cursors_10mb"]
-mean = 2276983.915496666
-mean_lower = 2269466.8806474116
-mean_upper = 2289113.2409663387
-median = 2267092.9829545454
-median_lower = 2265040.8047058824
-median_upper = 2269852.6
+mean = 1842367.2051379788
+mean_lower = 1839559.7350684544
+mean_upper = 1846130.6776640462
+median = 1838796.6407575756
+median_lower = 1838042.4722222222
+median_upper = 1840241.351095994
 
 [benchmarks."vim/dd_undo_1000_cursors_10mb"]
-mean = 3435628.3657785296
-mean_lower = 3426121.993048347
-mean_upper = 3449483.038395607
-median = 3423061.5011820327
-median_lower = 3421161.463098729
-median_upper = 3426146.86462585
+mean = 2838170.153903177
+mean_lower = 2834707.3482579268
+mean_upper = 2843321.9325646297
+median = 2835861.763229308
+median_lower = 2833680.9655172415
+median_upper = 2836989.7441666666
 
 [benchmarks."vim/gg_G_1000_cursors_10mb"]
-mean = 141668.90430574433
-mean_lower = 141257.39537834495
-mean_upper = 142186.26377901545
-median = 141196.41831875607
-median_lower = 140932.07397959183
-median_upper = 141311.07142857142
+mean = 97200.58879940689
+mean_lower = 96962.54695975744
+mean_upper = 97504.55431786523
+median = 97187.66662980981
+median_lower = 96735.56368421053
+median_upper = 97446.62950138505
 
 [benchmarks."vim/insert_100_chars_undo_10mb"]
-mean = 170128.83602583964
-mean_lower = 169799.66295347994
-mean_upper = 170562.4527105582
-median = 169690.54161885637
-median_lower = 169504.67086894586
-median_upper = 169833.02083333334
+mean = 126909.23323093448
+mean_lower = 126709.33579557521
+mean_upper = 127159.82249194547
+median = 126613.73481570513
+median_lower = 126526.95833333333
+median_upper = 126718.29138513513
 
 [benchmarks."vim/visual_w_d_undo_1000_cursors_10mb"]
-mean = 2733879.9080396397
-mean_lower = 2729041.9875901225
-mean_upper = 2739831.708821614
-median = 2730341.9605263155
-median_lower = 2726170.376954513
-median_upper = 2735704.153846154
+mean = 2220795.762335854
+mean_lower = 2215083.952750957
+mean_upper = 2228121.923272955
+median = 2213445.6845238097
+median_lower = 2212034.095238095
+median_upper = 2215896.6477832515
 
 [benchmarks."vim/w_b_1000_cursors_10mb"]
-mean = 487172.7456294007
-mean_lower = 486269.2613034513
-mean_upper = 488276.34912300366
-median = 486355.2435672515
-median_lower = 486204.0488372093
-median_upper = 486846.18666666665
+mean = 344777.2611390217
+mean_lower = 343464.83362103684
+mean_upper = 346159.1015348722
+median = 344943.1022391587
+median_lower = 344077.82361111115
+median_upper = 346595.0842209691
 
 [benchmarks."vim_objects/ci_quote_undo_1000_cursors_10mb"]
-mean = 4556565.434545455
-mean_lower = 4552864.281159089
-mean_upper = 4560448.192784089
-median = 4553717.5
-median_lower = 4549981.636363637
-median_upper = 4558635.0
+mean = 3811231.7932969825
+mean_lower = 3804240.5918710856
+mean_upper = 3818700.098825153
+median = 3809037.875
+median_lower = 3799349.590909091
+median_upper = 3817633.227272727
 
 [benchmarks."vim_objects/clipboard_paste_1mb"]
-mean = 416188.96838055155
-mean_lower = 415170.9528738018
-mean_upper = 417498.3834293419
-median = 414866.012987013
-median_lower = 414474.16697179613
-median_upper = 415228.5548076923
+mean = 348813.36010655446
+mean_lower = 348413.5458479375
+mean_upper = 349277.4865556408
+median = 348477.32288800215
+median_lower = 348183.56992337166
+median_upper = 348842.49480095063
 
 [benchmarks."vim_objects/dap_undo_1000_cursors_10mb"]
-mean = 5564679.614444444
-mean_lower = 5556247.740305558
-mean_upper = 5573956.160652777
-median = 5547993.722222222
-median_lower = 5540346.555555556
-median_upper = 5557167.666666667
+mean = 5231010.5555
+mean_lower = 5210378.1827625
+mean_upper = 5251675.439700001
+median = 5227660.1
+median_lower = 5199450.05
+median_upper = 5260911.45
 
 [benchmarks."vim_objects/di_brace_undo_1000_cursors_10mb"]
-mean = 4360547.797826085
-mean_lower = 4339279.052836955
-mean_upper = 4387070.141489129
-median = 4329789.782608695
-median_lower = 4324791.782608695
-median_upper = 4335440.260869565
+mean = 4114884.1180000007
+mean_lower = 4102545.242640002
+mean_upper = 4127563.8121399996
+median = 4111912.38
+median_lower = 4091333.32
+median_upper = 4131430.4
 
 [benchmarks."vim_objects/di_paren_no_pair_10mb"]
-mean = 8058636.774615386
-mean_lower = 8030191.800173077
-mean_upper = 8090383.48253846
-median = 8001711.192307692
-median_lower = 7971576.923076923
-median_upper = 8019982.923076923
+mean = 1341178.0713410412
+mean_lower = 1339075.68926593
+mean_upper = 1343534.1531354107
+median = 1339801.946980854
+median_lower = 1334833.4024390243
+median_upper = 1342452.6702380953
 
 [benchmarks."vim_objects/diw_undo_1000_cursors_10mb"]
-mean = 2118271.75024759
-mean_lower = 2115352.576014165
-mean_upper = 2121394.8275876655
-median = 2117285.457932692
-median_lower = 2115325.274021909
-median_upper = 2119301.035087719
+mean = 1763299.3543606198
+mean_lower = 1760029.1475509019
+mean_upper = 1766854.4117411328
+median = 1758361.1289575289
+median_lower = 1756199.9690799396
+median_upper = 1762666.6444444444
 
 [benchmarks."vim_objects/insert_count_100_10mb"]
-mean = 150587.3221746413
-mean_lower = 150271.16501289795
-mean_upper = 150988.9239642069
-median = 150221.18253968254
-median_lower = 150116.76428571428
-median_upper = 150364.70168067227
+mean = 119731.82227960494
+mean_lower = 119303.70274365324
+mean_upper = 120190.16639721702
+median = 119084.42822207534
+median_lower = 118797.40349382996
+median_upper = 119493.53183747726
 
 [benchmarks."vim_objects/repeat_ciw_1000_cursors_10mb"]
-mean = 8009446.700769229
-mean_lower = 8001899.546480768
-mean_upper = 8018417.567903844
-median = 7997630.153846154
-median_lower = 7994399.692307692
-median_upper = 8001021.346153846
+mean = 6600747.46875
+mean_lower = 6587122.9495
+mean_upper = 6620846.539593751
+median = 6588238.875
+median_lower = 6582893.375
+median_upper = 6593502.90625
 
 [benchmarks."vim_objects/yy_p_undo_1000_cursors_10mb"]
-mean = 5114842.897000001
-mean_lower = 5107640.8792875
-mean_upper = 5122890.092812499
-median = 5102903.375
-median_lower = 5099448.95
-median_upper = 5107705.05
+mean = 4494528.833913042
+mean_lower = 4487183.885499998
+mean_upper = 4501779.3497826075
+median = 4500339.934782608
+median_lower = 4487555.782608695
+median_upper = 4508476.804347826
