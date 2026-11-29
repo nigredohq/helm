@@ -108,7 +108,6 @@ impl Window {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn each_keymap_carries_its_grouping() {
     assert_eq!(vscode::keymap().undo_grouping(), UndoGrouping::Typing);
     assert_eq!(vim::keymap().undo_grouping(), UndoGrouping::Explicit);
@@ -122,7 +121,6 @@ fn each_keymap_carries_its_grouping() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn dispatch_gives_the_editor_the_keymaps_grouping_on_a_run() {
     let mut keymap = Keymap::new("chords", vec![Mode::new("m", Typing::Insert)])
         .unwrap()
@@ -168,7 +166,6 @@ fn dispatch_gives_the_editor_the_keymaps_grouping_on_a_run() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_vscode_session_undoes_step_by_step() {
     let mut w = Window::new(vscode::keymap(), "", &[Selection::cursor(0)]);
     w.type_text("hello world");
@@ -205,7 +202,6 @@ fn a_vscode_session_undoes_step_by_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn backspace_and_word_and_line_deletes_undo_together() {
     let mut w = Window::new(vscode::keymap(), "let foo = bar;", &[Selection::cursor(13)]);
     w.keys("backspace alt-backspace cmd-backspace");
@@ -216,7 +212,6 @@ fn backspace_and_word_and_line_deletes_undo_together() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn typing_after_undo_starts_a_new_step() {
     let mut w = Window::new(vscode::keymap(), "", &[Selection::cursor(0)]);
     w.type_text("ab");
@@ -229,7 +224,6 @@ fn typing_after_undo_starts_a_new_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn typing_at_three_cursors_undoes_in_one_step() {
     let mut w = Window::new(vscode::keymap(), "let a = a + a;", &[Selection::cursor(4)]);
     w.keys("cmd-d shift-cmd-l");
@@ -248,7 +242,6 @@ fn typing_at_three_cursors_undoes_in_one_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn set_time_between_keys_splits_a_run_at_a_pause() {
     let mut w = Window::new(vscode::keymap(), "", &[Selection::cursor(0)]);
     let pause = Editor::TYPING_PAUSE;
@@ -268,7 +261,6 @@ fn set_time_between_keys_splits_a_run_at_a_pause() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn switching_to_vim_ends_the_typing_step() {
     let mut w = Window::new(vscode::keymap(), "abc", &[Selection::cursor(0)]);
     w.type_text("xy");
@@ -285,7 +277,6 @@ fn switching_to_vim_ends_the_typing_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn switching_to_vscode_mid_insert_ends_the_vim_group_and_its_record() {
     let mut w = Window::new(vim::keymap(), "abc", &[Selection::cursor(0)]);
     w.type_text("ixy");
@@ -309,7 +300,6 @@ fn switching_to_vscode_mid_insert_ends_the_vim_group_and_its_record() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn with_helm_uis_close_on_each_switch_there_are_still_three_steps() {
     let mut w = Window::new(vim::keymap(), "abc", &[Selection::cursor(0)]);
     w.type_text("iy");

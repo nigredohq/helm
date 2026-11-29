@@ -293,7 +293,6 @@ proptest! {
     /// Typing grouping changes only undo: the texts and selections after
     /// every op are the same as under explicit grouping.
     #[test]
-    #[ignore = "T-112: not implemented yet"]
     fn grouping_never_changes_the_edits((text0, cursors, ops) in case(true, true)) {
         let (mut set_a, mut typing) = editor(&text0, &cursors, UndoGrouping::Typing);
         let (mut set_b, mut explicit) = editor(&text0, &cursors, UndoGrouping::Explicit);
@@ -309,7 +308,6 @@ proptest! {
 
     /// Undo steps start where the rules say, and undo and redo walk them.
     #[test]
-    #[ignore = "T-112: not implemented yet"]
     fn steps_start_where_the_rules_say((text0, cursors, ops) in case(false, false)) {
         let (marks, last) = oracle(&text0, &cursors, &ops);
         let (mut set, mut e) = editor(&text0, &cursors, UndoGrouping::Typing);
@@ -323,7 +321,6 @@ proptest! {
     /// Under explicit grouping with no groups, every edit that applies a
     /// transaction is one step, whatever the time says.
     #[test]
-    #[ignore = "T-112: not implemented yet"]
     fn explicit_grouping_makes_each_edit_a_step((text0, cursors, ops) in case(true, false)) {
         let (mut set, mut e) = editor(&text0, &cursors, UndoGrouping::Explicit);
         let mut now = Duration::ZERO;
@@ -342,7 +339,6 @@ proptest! {
     /// opened and closed in between: each is one step, and typing groups
     /// start again after it.
     #[test]
-    #[ignore = "T-112: not implemented yet"]
     fn explicit_groups_inside_typing_grouping((text0, cursors, ops) in case(false, true)) {
         let (marks, last) = oracle(&text0, &cursors, &ops);
         let (mut set, mut e) = editor(&text0, &cursors, UndoGrouping::Typing);

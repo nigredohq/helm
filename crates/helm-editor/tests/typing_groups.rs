@@ -80,7 +80,6 @@ fn at(millis: u64) -> Duration {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn the_default_grouping_is_explicit_and_unchanged() {
     assert_eq!(UndoGrouping::default(), UndoGrouping::Explicit);
     let (mut set, mut e) = editor_with("", &[Selection::cursor(0)], UndoGrouping::Explicit);
@@ -91,7 +90,6 @@ fn the_default_grouping_is_explicit_and_unchanged() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_typed_word_undoes_and_redoes_in_one_step() {
     let (mut set, mut e) = typing("x", &[Selection::cursor(1)]);
     assert_eq!(e.undo_grouping(), UndoGrouping::Typing);
@@ -115,7 +113,6 @@ fn a_typed_word_undoes_and_redoes_in_one_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn three_cursors_in_crlf_type_as_one_step() {
     let (mut set, mut e) = typing(
         "a\r\nb\r\nc",
@@ -134,7 +131,6 @@ fn three_cursors_in_crlf_type_as_one_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn cursors_that_merge_during_a_run_keep_the_step() {
     let (mut set, mut e) = typing("xabcd", &[Selection::cursor(3), Selection::cursor(5)]);
     e.delete_backward(&mut set).unwrap().expect("applied");
@@ -151,7 +147,6 @@ fn cursors_that_merge_during_a_run_keep_the_step() {
 type MoveFn = fn(&mut Editor, &BufferSet);
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn every_kind_of_move_ends_the_step() {
     let start = "ab cd\nef";
     let cases: [(&str, Vec<Selection>, MoveFn); 11] = [
@@ -221,7 +216,6 @@ fn every_kind_of_move_ends_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_move_that_changes_nothing_keeps_the_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "a");
@@ -235,7 +229,6 @@ fn a_move_that_changes_nothing_keeps_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_move_and_a_move_back_end_the_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "a");
@@ -250,7 +243,6 @@ fn a_move_and_a_move_back_end_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn switching_between_typing_and_deleting_ends_the_step() {
     let (mut set, mut e) = typing("Z", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "abc");
@@ -270,7 +262,6 @@ fn switching_between_typing_and_deleting_ends_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn word_and_line_deletes_join_the_delete_of_their_direction() {
     let (mut set, mut e) = typing("let foo = bar;", &[Selection::cursor(13)]);
     e.delete_backward(&mut set).unwrap();
@@ -298,7 +289,6 @@ fn word_and_line_deletes_join_the_delete_of_their_direction() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn enter_starts_a_step_that_typing_after_it_joins() {
     let (mut set, mut e) = typing("\n", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "abc");
@@ -318,7 +308,6 @@ fn enter_starts_a_step_that_typing_after_it_joins() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn deleting_a_line_break_starts_a_step() {
     for line_break in ["\n", "\r\n", "\r"] {
         let start = format!("ab{line_break}cd");
@@ -351,7 +340,6 @@ fn deleting_a_line_break_starts_a_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_word_delete_across_a_line_break_starts_a_step() {
     let (mut set, mut e) = typing("ab\ncd", &[Selection::cursor(5)]);
     e.delete_backward(&mut set).unwrap();
@@ -363,7 +351,6 @@ fn a_word_delete_across_a_line_break_starts_a_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_pause_of_typing_pause_starts_a_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     e.set_time(Duration::ZERO);
@@ -388,7 +375,6 @@ fn a_pause_of_typing_pause_starts_a_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_pause_splits_deletes_too() {
     let (mut set, mut e) = typing("abc", &[Selection::cursor(3)]);
     e.set_time(at(0));
@@ -399,7 +385,6 @@ fn a_pause_splits_deletes_too() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn without_a_time_or_with_time_going_back_nothing_splits() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "abc");
@@ -416,7 +401,6 @@ fn without_a_time_or_with_time_going_back_nothing_splits() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn under_explicit_grouping_time_changes_nothing() {
     let (mut set, mut e) = editor_with("", &[Selection::cursor(0)], UndoGrouping::Explicit);
     e.set_time(at(0));
@@ -436,7 +420,6 @@ fn under_explicit_grouping_time_changes_nothing() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn undo_and_redo_end_the_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "ab");
@@ -454,7 +437,6 @@ fn undo_and_redo_end_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn end_undo_group_ends_a_typing_step_and_makes_a_paste_one_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "ab");
@@ -469,7 +451,6 @@ fn end_undo_group_ends_a_typing_step_and_makes_a_paste_one_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn an_explicit_group_wins_over_the_typing_rules() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "a");
@@ -492,7 +473,6 @@ fn an_explicit_group_wins_over_the_typing_rules() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn changing_the_grouping_ends_any_group() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "a");
@@ -518,7 +498,6 @@ fn changing_the_grouping_ends_any_group() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn an_edit_with_nothing_to_do_keeps_the_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "ab");
@@ -536,7 +515,6 @@ fn an_edit_with_nothing_to_do_keeps_the_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn an_unknown_buffer_changes_nothing() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     let mut other = BufferSet::new();
@@ -556,7 +534,6 @@ fn an_unknown_buffer_changes_nothing() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn an_outside_transaction_splits_the_run() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     type_chars(&mut set, &mut e, "ab");
@@ -571,7 +548,6 @@ fn an_outside_transaction_splits_the_run() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_vim_command_under_typing_grouping_is_its_own_step() {
     let registry = CommandRegistry::with_vim_commands();
     let (mut set, mut e) = typing("abc", &[Selection::cursor(0)]);
@@ -591,7 +567,6 @@ fn a_vim_command_under_typing_grouping_is_its_own_step() {
 }
 
 #[test]
-#[ignore = "T-112: not implemented yet"]
 fn a_clone_keeps_the_open_typing_step() {
     let (mut set, mut e) = typing("", &[Selection::cursor(0)]);
     e.set_time(at(100));
