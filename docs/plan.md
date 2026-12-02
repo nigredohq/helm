@@ -89,7 +89,7 @@ The phases build the editor from the bottom of the architecture up, so each one 
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff view | You build, test and commit without leaving Helm |
 | 7. Agents | ACP client, agent panel, multi-file diff review, apply as one undoable transaction | v1: a week of daily use instead of VS Code |
 
-Status, 28 November 2026: Phase 1's code is complete, with every task listed under "First tasks" merged except T-112, a planned follow-up.
+Status, 29 November 2026: Phase 1's code is complete, with every task listed under "First tasks" merged.
 
 Phase 1 stays headless on purpose: the rope and transaction code is where subtle bugs live, and it is easiest to test before rendering exists. Agent support comes last because it needs diffs, a terminal and diagnostics from the earlier phases. After v1, the likely next items are the Linux port, WASM plugins and a debugger.
 
@@ -167,7 +167,7 @@ These are the tasks for Phases 0 and 1 and their follow-ups, in order. T-006 rec
 | T-112 | Group VS Code typing into undo steps | helm-editor | ED-2, ED-4 | T-109 |
 | T-114 | Follow up Khakha's answers to PR #42's open questions | helm-editor | ED-5, NF-1 | T-109 |
 
-Every task in the table is done except T-112, which is planned.
+Every task in the table is done.
 
 T-001 to T-004 have no product behavior to test, so their acceptance is that CI runs and fails a deliberately broken PR. From T-005 on, every task starts with its tests.
 
