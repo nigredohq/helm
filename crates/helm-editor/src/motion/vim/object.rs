@@ -455,6 +455,8 @@ fn pair_after(
         ahead.peek()?;
         ahead.offset()
     };
+    // An early exit only: `closing` already rejects a closing bracket at or
+    // past `ceiling`, and it comes after `o`.
     if o >= ceiling {
         return None;
     }

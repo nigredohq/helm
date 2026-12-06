@@ -185,6 +185,10 @@ fn a_visual_bracket_object_with_no_pair_out_takes_the_pair_after_the_start() {
         ("|a (bb) c", "v4li(", "^a (bb|) c"),
         ("|a (bb) c", "v5li(", "^a (bb)| c"),
         ("|a ((b) cc) d", "v10li(", "^a ((b) cc) |d"),
+        // An outer pair encloses the pair after the start here, so these
+        // rows fail if `i` moves out from that pair.
+        ("|a ) ((bb)) c", "v7li(", "^a ) ((bb|)) c"),
+        ("|a ) ((bb)) c", "v7la(", "a ) (^(bb)|) c"),
         // No pair that deep after the start.
         ("a|b (c) (d)", "vl2a(", "a^b |(c) (d)"),
         ("|a (b) c", "vlo2a(", "|a ^(b) c"),

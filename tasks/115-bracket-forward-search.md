@@ -86,7 +86,7 @@ So the diff under "Proposal for grant item 3" is granted as written, and open qu
 
 ## Measured against Vim 9.1
 
-`vim -u NONE -N -i NONE -n -b` (binary), Vim 9.1 with patches 1 to 1752 on macOS arm64. Keys were fed with `feedkeys(..., "xt")`, and a `<Cmd>` mapping at the end recorded the mode and both visual ends, as PR #45 did. The text is written as Rust strings, `|` before the char the cursor is on, `^` and `|` the anchor and head of a visual selection, as in `tests/vim_harness`. "Helm at `23b1862`" is the task's base, before this work.
+`vim -u NONE -N -i NONE -n -b` (binary), Vim 9.1 with patches 1 to 1752 on macOS arm64. Keys were fed with `feedkeys(..., "xt")`, and a `<Cmd>` mapping at the end recorded the mode and both visual ends, as PR #45 did. The text is written as Rust strings, `|` before the char the cursor is on, `^` and `|` the anchor and head of a visual selection, as in `tests/vim_harness`. "Helm at `23b1862`" is the task's base, before this work. PR #55's base is `a38a6a4`, after T-112 merged. T-112 doesn't touch Vim objects, and the same 16 tests fail there.
 
 Every row with one cursor in `tests/vim_t115.rs`, by test:
 
@@ -216,6 +216,8 @@ Every row with one cursor in `tests/vim_t115.rs`, by test:
 | `\|a (bb) c` | `v4li(` | `^a (bb\|) c` | same | `^a (bb\|) c` |
 | `\|a (bb) c` | `v5li(` | `^a (bb)\| c` | same | `^a (bb)\| c` |
 | `\|a ((b) cc) d` | `v10li(` | `^a ((b) cc) \|d` | same | `^a ((b) cc) \|d` |
+| `\|a ) ((bb)) c` | `v7li(` | `^a ) ((bb\|)) c` | same | `^a ) ((bb\|)) c` |
+| `\|a ) ((bb)) c` | `v7la(` | `a ) (^(bb)\|) c` | same | `^a ) ((bb\|)) c` |
 | `a\|b (c) (d)` | `vl2a(` | `a^b \|(c) (d)` | same | `a^b \|(c) (d)` |
 | `\|a (b) c` | `vlo2a(` | `\|a ^(b) c` | same | `\|a ^(b) c` |
 | `f(a(b\|c)d)e` | `va(a(a(d` | `f(a\|d)e` | same | `f\|e` |
