@@ -1,6 +1,6 @@
 # T-213: Keypress and frame-time measurement, and the Phase 2 gate run
 
-After: T-203 and T-212.
+After: T-203, T-208, T-209, T-210, T-211 and T-212. IME and input are in Phase 2's scope, so the gate run waits for them. T-212 is after T-207, and T-207 is after T-202 and T-206, so the open-save path and the scroll path are in too.
 
 ## Goal
 
@@ -16,22 +16,32 @@ Changes below `helm-ui`: none.
 
 **A `perf-probe` cargo feature** on `helm` and `helm-ui`, off by default, so a shipped build carries no script runner. With it, `helm --perf-script <name> <file>` opens the file, runs a named script, writes a JSON report to stdout and quits. Two scripts:
 
-- **`type`**: 1,000 key events, cycling through letters, a space, Enter and Backspace, in VS Code mode at one cursor near the middle of the T-203 fixture, injected into `helm-ui`'s key handler one per frame. For each, the time from the injected event entering `helm-ui` to the end of the frame that shows its result. That leaves out the OS's input delay and the display's scan-out, which is how "editor's share" in NF-1 is read here. The report has the mean (NF-1's target is an average) and the p50, p99 and max.
+- **`type`**: 1,000 key events, cycling through letters, a space, Enter and Backspace, in VS Code mode at one cursor near the middle of T-202's fixture, injected into `helm-ui`'s key handler one per frame. For each, the time from the injected event entering `helm-ui` to the end of the frame that shows its result. That leaves out the OS's input delay and the display's scan-out, which is how "editor's share" in NF-1 is read here. The report has the mean (NF-1's target is an average) and the p50, p99 and max.
 - **`scroll`**: smooth scrolling from the top of the fixture to the bottom and back by pixel deltas of one line height per frame, then by 20 lines per frame. The report has every frame's time, from the start of GPUI's frame to the end of its paint, as p50, p99 and max (NF-2's target is the p99).
 
-Which GPUI 0.2.2 callbacks mark "end of frame" is for this task to find and document. The spike found `Window::on_next_frame` fires on a later frame request after the paint, not at display presentation **(guess: GPUI exposes no presentation timestamp; if it does, the task uses it)**. The PRD names "the in-app profiler" for NF-2; this probe is that profiler for Phase 2.
+Which GPUI 0.2.2 callbacks mark "end of frame" is for this task to find and document. The spike was a local try of GPUI 0.2.2 on an M2 MacBook Air. Its code is not in this repo. It found `Window::on_next_frame` fires on a later frame request after the paint, not at display presentation **(guess: GPUI exposes no presentation timestamp; if it does, the task uses it)**. The PRD names "the in-app profiler" for NF-2; this probe is that profiler for Phase 2.
 
 **CI.** T-203's job builds both base and head with `perf-probe`, runs each script five times per build, interleaved, and adds `keypress/type_10k` (mean) and `frame/scroll_10k` (p99) to its artifact and table next to NF-3 and NF-4. A base commit with no `perf-probe` feature reports head-only. Both scripts need a Metal frame on the standard `macos-latest` runner. T-201 proves that frame presents, or T-201 stops and asks Khakha, and this job waits for that.
+
+## Choices made and rejected
+
+- **The gate run is after T-208, T-209, T-210 and T-211 as well as T-203 and T-212.** IME, the clipboard, the mouse and Vim in the window are in Phase 2's scope. Rejected: a gate that only waits for the startup job and the UI-thread assert.
+- **`perf-probe` is off by default.** A shipped build carries no script runner. Rejected: the scripts in every release binary.
+- **CI compares head with base.** Khakha reads the absolute PRD targets from the artifact. Rejected: failing the job on a fixed millisecond limit. The Decisions table rules that out on shared runners.
+- **The spike's 179.15 ms is not an NF-3 result.** NF-3 measures an empty window. The spike measured a launch that was loading a 10k-line file. The two do not compare.
+- **This file only sets the task.** The spec PR adds the stubs and the ignored tests. Rejected: putting `todo!()` stubs or tests in the task-list PR.
 
 ## Acceptance tests
 
 | File | What it proves |
 | --- | --- |
-| `crates/helm-ui/tests/perf_probe.rs` (new, macOS only, behind `perf-probe`) | Each script runs to the end on the fixture and its report has the documented fields, with as many key timings as keys and at least one frame time per scroll step. The `type` script leaves the buffer edited as the keys say. |
+| `crates/helm-ui/tests/perf_probe.rs` (new, macOS only, behind `perf-probe`) | Each script runs to the end on T-202's fixture and its report has the documented fields, with as many key timings as keys and at least one frame time per scroll step. The `type` script leaves the buffer edited as the keys say. The file starts with `#![cfg(target_os = "macos")]`. CI runs `cargo test --workspace` on `ubuntu-latest`, and `gpui` is a macOS-only dependency. |
 | CI | The job's artifact on this PR has NF-1 to NF-4 for head. A throwaway branch that sleeps 3 ms in the key path fails the NF-1 comparison, and one that sleeps 3 ms per frame fails NF-2. The PR links both runs. |
 | Review | `cargo tree -p helm -e features` without `--features perf-probe` shows the probe isn't built into a default release. |
 
-Each test carries `#[ignore = "T-213: not implemented yet"]` in the spec PR.
+This file only sets the task. Before implementation starts, this task gets its own spec PR. That PR adds the interface stubs, with `todo!()` bodies, and these acceptance tests. Each test is marked `#[ignore = "T-213: not implemented yet"]`. Implementation starts after that spec PR merges. The task-list PR adds no tests and no stubs.
+
+`perf_probe.rs` is not one of the nine GPUI test-support files. Those nine are in T-204 to T-212. This file still needs the `cfg` attribute, and it still waits on T-201 for a Metal frame.
 
 ## Performance budget
 
@@ -41,10 +51,10 @@ The comparisons gate on head against base, by the default 5% unless Khakha sets 
 
 | PRD | Target | What the spike suggests, all local (M2 MacBook Air, 8 GB, other apps running) |
 | --- | --- | --- |
-| NF-1 | mean under 5 ms | Nothing measured end to end. The command's share is small: T-110's 100-char amend benchmark is 87 µs on CI. Shaping and painting one changed line is unmeasured. |
-| NF-2 | p99 under 8.33 ms | Nothing measured. The spike shaped visible rows only and scrolled with no visible stalls. |
-| NF-3 | under 200 ms | Median 179.15 ms, five warm launches, `runtime_shaders`, with the 10k-line file loading. |
-| NF-4 | under 100 MB | Median 92.13 MiB RSS from `ps`, not `footprint`. |
+| NF-1 | mean under 5 ms | Nothing measured end to end. The command's share is small: T-110's `amend/type_100_chars_undo_10mb` is a criterion mean of 87 µs, from the `bench-record` artifact for main at `fce6dd7`. The same benchmark's criterion mean in `crates/helm-bench/baselines/main.toml`, from the `bench-record` artifact for main at `bc495ec`, is 85927 ns. Shaping and painting one changed line is unmeasured. |
+| NF-2 | p99 under 8.33 ms | Nothing measured. The spike shaped visible rows only and scrolled with no visible stalls. Its code is not in this repo. |
+| NF-3 | under 200 ms | The spike's median was 179.15 ms, five warm launches, `runtime_shaders`, with a 10k-line file loading. NF-3 measures an empty window, so that number does not compare with NF-3. |
+| NF-4 | under 100 MB | Median 92.13 MiB RSS from `ps`, not `footprint`. The spike's code is not in this repo. |
 
 NF-5 (100 MB file) and NF-6 (typing during a re-parse) belong to Phases 4 and 3. NF-7 keeps holding through the criterion gate on every PR.
 

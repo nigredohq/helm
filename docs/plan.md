@@ -175,23 +175,33 @@ T-001 to T-004 have no product behavior to test, so their acceptance is that CI 
 
 These tasks start only once Khakha rules that Phase 1's gate passed.
 
+This section is the task list. Each task gets its own spec PR before implementation starts. That PR adds the interface stubs, with `todo!()` bodies, and the acceptance tests, each marked `#[ignore]`. The task-list PR adds no tests and no `todo!()` stubs.
+
+T-201 finds out whether GPUI's test support runs on CI. T-204 to T-212 rest nine acceptance files on that support. If T-201 finds it cannot run on CI, those tasks stop and Khakha decides the fallback.
+
 | ID | Task | Crate | PRD | After |
 | --- | --- | --- | --- | --- |
 | T-201 | Pin `gpui`, open an empty window, and add `--exit-after-first-frame` | helm-ui, helm | NF-3, NF-11, NF-12 | Phase 1's gate and a go-ahead |
 | T-202 | Load a file and save it atomically, keeping its exact bytes | helm-project, helm-bench | ED-7, NF-8, NF-9 | Phase 1's gate and a go-ahead |
-| T-203 | Measure startup and memory in CI on macOS | helm, helm-bench, .github | NF-3, NF-4 | T-201 |
-| T-204 | Editor view: shaped visible lines, cursors and selections | helm-ui, helm-bench | NF-2 | T-201 |
+| T-203 | Measure startup and memory in CI on macOS | helm, helm-project, helm-bench, .github | NF-3, NF-4 | T-201, T-202 |
+| T-204 | Editor view: shaped visible lines, cursors and selections | helm-ui, helm-bench | NF-2 | T-201, T-202 |
 | T-205 | Keyboard input through the `Dispatcher`, VS Code keymap first | helm-ui | ED-4, NF-1 | T-204 |
-| T-206 | Scrolling, keeping the cursor in view, Page Up and Page Down | helm-ui | NF-2 | T-205 |
+| T-206 | Scrolling, keeping the cursor in view, Page Up and Page Down | helm-ui, helm-bench | NF-2 | T-205 |
 | T-207 | Open, edit and save one file | helm, helm-ui | ED-7, NF-8, NF-9 | T-202, T-206 |
 | T-208 | macOS text input: IME composition, dead keys and the emoji picker | helm-ui | ED-8 | T-207 |
 | T-209 | Cut, copy and paste with the macOS clipboard | helm-ui | ED-1 | T-208 |
 | T-210 | Mouse: click, drag, shift-click, Option-click and word and line clicks | helm-ui | ED-3 | T-209 |
-| T-211 | Vim in the window | helm, helm-ui | ED-5, ED-6 | T-205 |
+| T-211 | Vim in the window | helm, helm-ui | ED-5, ED-6 | T-207 |
 | T-212 | Debug-build assertion on blocking calls from the UI thread | helm-project, helm-ui | NF-9 | T-207 |
-| T-213 | Keypress and frame-time measurement, and the Phase 2 gate run | helm, helm-ui, helm-bench, .github | NF-1, NF-2, NF-3, NF-4 | T-203, T-212 |
+| T-213 | Keypress and frame-time measurement, and the Phase 2 gate run | helm, helm-ui, helm-bench, .github | NF-1, NF-2, NF-3, NF-4 | T-203, T-208, T-209, T-210, T-211, T-212 |
 
-T-201 (`helm-ui` and `helm`) and T-202 (`helm-project` and `helm-bench`) touch different crates, so they can run in parallel. That is step 5 above. T-203 (`.github`, `helm-bench` and `helm`) can run beside T-205 or T-206, which touch only `helm-ui`. T-202, T-204, T-207 and T-211 each share a crate with T-203, so each of those four waits for its own turn. The other tasks share `helm-ui` or `helm-project` and run one at a time. T-211 may move ahead of T-206 to T-210. It still shares `helm-ui` with them, so it takes a turn in that same queue.
+T-201 (`helm-ui` and `helm`) and T-202 (`helm-project` and `helm-bench`) touch different crates, so they can run in parallel. That is step 5 above.
+
+T-203 is after both. It touches `helm`, `helm-bench` and `.github`, and it calls `helm-project`'s load without changing that function. T-205 touches only `helm-ui`, so T-203 can run beside T-205.
+
+T-204's layout types and T-206's scroll state are `pub` and contain no GPUI type. `helm-ui`'s tests and `helm-bench` call them, so they are part of `helm-ui`'s public interface. T-206 adds `crates/helm-bench/benches/ui_scroll.rs`, so T-206 touches `helm-bench` as well as `helm-ui`. T-203 and T-206 both touch `helm-bench`, so T-203 does not run beside T-206. T-204 also touches `helm-bench`. It is after T-202 because its benchmarks use T-202's fixture.
+
+T-207 shares `helm` with T-203. T-211 is after T-207, because it draws the one-line status area from T-207. T-211 does not move ahead of T-206 to T-210. The tasks that share `helm-ui` or `helm-project` run one at a time. T-213 waits for T-203, T-208, T-209, T-210, T-211 and T-212. IME and input are in Phase 2's scope, so the gate run waits for them too.
 
 ## Risks
 

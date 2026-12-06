@@ -26,14 +26,22 @@ The marker could live in `helm-text`, the one crate below every service, so late
 
 The assertion catches calls into Helm's own blocking functions. It doesn't catch a direct `std::fs` call or a long computation on the UI thread. A debug watchdog that reports a UI-thread stall over some time would catch those, but it doesn't do what NF-9 says, so it isn't here (open question 2).
 
+## Choices made and rejected
+
+- **The marker lives in `helm-project`.** That crate has the only blocking calls in Phase 2. Rejected: putting it in `helm-text` now, which waits on the `helm-editor` chain and which nothing else would use yet (question 1).
+- **The assertion names the blocking function and compiles to nothing in release.** Rejected: a stall watchdog in place of the check NF-9 names (question 2).
+- **This file only sets the task.** The spec PR adds the stubs and the ignored tests. Rejected: putting `todo!()` stubs or tests in the task-list PR.
+
 ## Acceptance tests
 
 | File | What it proves |
 | --- | --- |
 | `crates/helm-project/tests/ui_thread.rs` (new) | On a thread marked as the UI thread, in a debug build, load and save each panic with a message naming them, and leave no file or temp file behind. On an unmarked thread, they work. Marking one thread doesn't mark another. The query answers on both. The test runs each case on its own spawned thread, so the test harness's threads stay unmarked. |
-| `crates/helm-ui/tests/ui_thread_marked.rs` (new, macOS only, GPUI test support) | After the app starts, GPUI's main thread is marked and a background-executor task isn't. Opening and saving a file through the window, as T-207's tests do, never trips the assertion. T-207's `no_ui_wait.rs` stays unchanged. |
+| `crates/helm-ui/tests/ui_thread_marked.rs` (new, macOS only, GPUI test support) | After the app starts, GPUI's main thread is marked and a background-executor task isn't. Opening and saving a file through the window, as T-207's tests do, never trips the assertion. T-207's `no_ui_wait.rs` stays unchanged. The file starts with `#![cfg(target_os = "macos")]`. CI runs `cargo test --workspace` on `ubuntu-latest`, and `gpui` is a macOS-only dependency. |
 
-Each new test carries `#[ignore = "T-212: not implemented yet"]` in the spec PR.
+This file only sets the task. Before implementation starts, this task gets its own spec PR. That PR adds the interface stubs, with `todo!()` bodies, and these acceptance tests. Each new test is marked `#[ignore = "T-212: not implemented yet"]`. Implementation starts after that spec PR merges. The task-list PR adds no tests and no stubs.
+
+`ui_thread_marked.rs` is one of the nine files that need GPUI test support on CI. If T-201 finds that support cannot run on CI, this task stops and Khakha decides the fallback. `crates/helm-project/tests/ui_thread.rs` runs on every platform and does not use that support.
 
 ## Performance budget
 

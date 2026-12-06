@@ -18,27 +18,37 @@ Changes below `helm-ui`: none. The modified marker compares the buffer's `Versio
 
 **`helm-ui`.** One window, one buffer, one editor:
 
-- **Open.** The window opens at once with an empty view. T-202's load runs on GPUI's background executor, and the text replaces the empty buffer when it arrives. The UI thread never waits on it. A load error (directory, permission, not UTF-8) shows as a line of text in the view, and the buffer stays empty and unsaved with no path.
+- **Open.** The window opens at once with an empty view. There is one load: `helm-project`'s load from T-202. It runs on a worker. In this task `helm-ui` calls it, on GPUI's background executor, to open a file. `helm` only passes the path. T-203 is the other caller, and there `helm` calls the load for the measurement. The text replaces the empty buffer when it arrives. The UI thread never waits on it. A load error (directory, permission, not UTF-8) shows as a line of text in the view, and the buffer stays empty and unsaved with no path.
 - **Save.** A `helm-ui` command `ui.save`, bound to `cmd-s` on `helm-ui`'s copy of the VS Code keymap, pushes `Request::Save { path: None, force: false }`, the request Vim's `:w` makes, so both keymaps take one route. Carrying out a `Save` takes a snapshot of the text and the editor's `FileFormat`, runs T-202's save on the background executor, and on success records the snapshot's version as saved. `Save` with a path writes there and makes it the buffer's path. A save while another is running waits for it, then saves the newer text. The user keeps typing during a save.
 - **Close.** `Request::Close { force: false }` and the window's close button ask before discarding a modified buffer, with a native sheet: Save, Don't Save, Cancel. `force: true` closes without asking. Closing the one window quits Helm.
 - **Open.** `Request::Open { path, force }` replaces the one buffer with the file at `path`, asking first if the buffer is modified and `force` is false. `Open` with no path reloads the current file. Opening a second file in tabs is Phase 4.
-- **Status.** The window title shows the file name, with `•` while modified. A failed save shows its error in a one-line status area under the text and leaves the marker on.
+- **Status.** The window title shows the file name, with `•` while modified. A failed save shows its error in a one-line status area under the text and leaves the marker on. T-211 draws Vim's mode line in that same area, so T-211 is after this task.
+
+## Choices made and rejected
+
+- **`helm-ui` calls T-202's load on the background executor.** `helm` passes the path and does not call the load here. Rejected: loading on the UI thread. Rejected: a second load function.
+- **`ui.save` carries out `Request::Save`.** Vim's `:w` makes that same request, so both keymaps take one route. Rejected: a save command id that `helm-editor` would have to agree.
+- **The first-frame check uses the thread hook, or a load that blocks until after the first frame.** Rejected: asserting that stderr prints `first frame` before `loaded`. A fast worker read can print `loaded` first on a correct run.
+- **The modified marker stays on when undo returns to the saved text.** Clearing it needs a saved point in `helm-text`. Rejected: that `helm-text` change in this task (question 2).
+- **This file only sets the task.** The spec PR adds the stubs and the ignored tests. Rejected: putting `todo!()` stubs or tests in the task-list PR.
 
 ## Acceptance tests
 
 | File | What it proves |
 | --- | --- |
-| `crates/helm/tests/open.rs` (new, macOS only) | `helm <file> --exit-after-first-frame` exits 0 for an existing file, a missing file and a directory. The first frame never waits for the load: with `HELM_PERF_LOG` set and a 100 MiB file, stderr shows the "first frame" line before the "loaded" line. |
-| `crates/helm-ui/tests/save.rs` (new, macOS only, GPUI test support) | Open the T-203 fixture and CRLF, lone CR, mixed and BOM files, type, `cmd-s`: the bytes on disk equal the buffer's text encoded with its `FileFormat`. Saving with no edits leaves the bytes unchanged (ED-7). A missing path is created on first save. A save into a read-only directory shows an error and keeps the marker. Typing during a save lands in the buffer and keeps the marker. `Request::Save` with a path, `Request::Open` with and without a path, and `Request::Close` with and without `force`, sent directly, each do what this spec says, including the prompt for a modified buffer. The marker turns on at the first edit and off after a save. |
-| `crates/helm-ui/tests/no_ui_wait.rs` (new, macOS only) | Load and save never run on the UI thread: a test-only hook records the thread each one ran on, and the test compares it with the UI thread's id. T-212 adds the debug assertion in its own new test file, so this file never needs editing. |
+| `crates/helm/tests/open.rs` (new, macOS only) | `helm <file> --exit-after-first-frame` exits 0 for an existing file, a missing file and a directory. The UI thread never waits on the load. The test shows that with the thread hook from `no_ui_wait.rs`, or with a test load that blocks until after the first frame. It does not compare the order of the `first frame` and `loaded` lines. A fast worker read can print `loaded` first on a correct run. |
+| `crates/helm-ui/tests/save.rs` (new, macOS only, GPUI test support) | Open T-202's fixture and CRLF, lone CR, mixed and BOM files, type, `cmd-s`: the bytes on disk equal the buffer's text encoded with its `FileFormat`. Saving with no edits leaves the bytes unchanged (ED-7). A missing path is created on first save. A save into a read-only directory shows an error and keeps the marker. Typing during a save lands in the buffer and keeps the marker. `Request::Save` with a path, `Request::Open` with and without a path, and `Request::Close` with and without `force`, sent directly, each do what this spec says, including the prompt for a modified buffer. The marker turns on at the first edit and off after a save. The file starts with `#![cfg(target_os = "macos")]`. CI runs `cargo test --workspace` on `ubuntu-latest`, and `gpui` is a macOS-only dependency. |
+| `crates/helm-ui/tests/no_ui_wait.rs` (new, macOS only) | Load and save never run on the UI thread: a test-only hook records the thread each one ran on, and the test compares it with the UI thread's id. T-212 adds the debug assertion in its own new test file, so this file never needs editing. The file starts with `#![cfg(target_os = "macos")]`, for the same reason as `save.rs`. |
 
-Each test carries `#[ignore = "T-207: not implemented yet"]` in the spec PR.
+This file only sets the task. Before implementation starts, this task gets its own spec PR. That PR adds the interface stubs, with `todo!()` bodies, and these acceptance tests. Each test is marked `#[ignore = "T-207: not implemented yet"]`. Implementation starts after that spec PR merges. The task-list PR adds no tests and no stubs.
+
+`save.rs` is one of the nine files that need GPUI test support on CI. If T-201 finds that support cannot run on CI, this task stops and Khakha decides the fallback. `no_ui_wait.rs` does not use that support. It still needs the `cfg` attribute. `open.rs` lives under `crates/helm/tests/`, not under `crates/helm-ui/tests/`. It does not link `gpui`. It still starts with `#![cfg(target_os = "macos")]`, because the same `cargo test --workspace` run on `ubuntu-latest` would otherwise run a test that needs the macOS window.
 
 The `open.rs` run needs a Metal frame on the standard `macos-latest` runner. T-201 proves that frame presents, or T-201 stops and asks Khakha, and this test waits for that.
 
 ## Performance budget
 
-None new. T-202's `project/` benchmarks cover the IO, and T-203's NF-3 job must not regress: opening a file can't delay the first frame. The spike loaded its 10k-line fixture on a worker while the window opened and still reached the frame callback in a median 179.15 ms (local), which is the evidence that loading off the UI thread fits NF-3.
+None new. T-202's `project/` benchmarks cover the IO, and T-203's NF-3 job must not regress: opening a file can't delay the first frame. The spike was a local try of GPUI. Its code is not in this repo. It loaded a 10k-line text on a worker while the window opened and still reached the frame callback in a median 179.15 ms (local). That is evidence that a worker load can finish inside a startup of that size. NF-3 itself measures an empty window, so the 179.15 ms does not stand in for an NF-3 result. T-201 says what the spike measured.
 
 ## Out of scope
 
@@ -50,5 +60,4 @@ None new. T-202's `project/` benchmarks cover the IO, and T-203's NF-3 job must 
 ## Open questions for Khakha
 
 1. **`:q` with one window (default: quits Helm).** T-109's `Close` closes the editor and leaves the window to `helm-ui`. With one buffer per window, closing it closes the window, and the last window quits. Keep, or leave an empty window open?
-2. **The saved point.** Do you want a `helm-text` task for a saved point in the undo history before Phase 2's gate, or after? It isn't needed for the gate.
-3. **The save command's id (default: `ui.save`, carrying out `Request::Save`).** T-109 made `:w` a request, not an id, so no name needs agreeing with `helm-editor`.
+2. **The saved point.** Does Khakha want a `helm-text` task for a saved point in the undo history before Phase 2's gate, or after? It isn't needed for the gate. The spec leaves it until after.

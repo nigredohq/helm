@@ -20,14 +20,22 @@ What `helm-ui` adds:
 - **Gestures**: click, drag (with the view scrolling when the drag leaves the top or bottom edge), shift-click and shift-drag extending the primary selection, Option-click adding a cursor and Option-drag adding a selection, double-click and double-click-drag by words, triple-click and triple-click-drag by lines, line break included.
 - **Key state.** A click calls `KeyState::cancel` before it changes selections, so a half-typed chord or Vim operator doesn't apply to the new position.
 
+## Choices made and rejected
+
+- **Double-click builds a word from T-107's word motions inside `helm-ui`.** Rejected: a new public word-range function in `helm-editor`, unless the PR finds VS Code differs and Khakha asks for one (question 1).
+- **Hit testing has no GPUI type.** The macOS side asks the shaped line for an x position. The pixel-to-byte rules themselves stay free of GPUI, so `hit_test.rs` runs on every platform.
+- **This file only sets the task.** The spec PR adds the stubs and the ignored tests. Rejected: putting `todo!()` stubs or tests in the task-list PR.
+
 ## Acceptance tests
 
 | File | What it proves |
 | --- | --- |
 | `crates/helm-ui/tests/hit_test.rs` (new, every platform) | Pixel to byte on ASCII, tabs at each stop, é, 中, 😀 and CRLF lines, the left and right half of each wide char, past the line end, above the first and below the last line, and with the view scrolled. |
-| `crates/helm-ui/tests/mouse.rs` (new, macOS only, GPUI test support) | Simulated mouse events: click, drag forwards and backwards, shift-click extending either way, Option-click adding a second and third cursor and typing at all, Option-click on an existing cursor, double-click on a word, on punctuation, on a blank run and on 中文, triple-click on a middle line and on the last line, drag past the bottom edge scrolling. A click after `cmd-k` leaves no pending chord. |
+| `crates/helm-ui/tests/mouse.rs` (new, macOS only, GPUI test support) | Simulated mouse events: click, drag forwards and backwards, shift-click extending either way, Option-click adding a second and third cursor and typing at all, Option-click on an existing cursor, double-click on a word, on punctuation, on a blank run and on 中文, triple-click on a middle line and on the last line, drag past the bottom edge scrolling. A click after `cmd-k` leaves no pending chord. The file starts with `#![cfg(target_os = "macos")]`. CI runs `cargo test --workspace` on `ubuntu-latest`, and `gpui` is a macOS-only dependency. |
 
-Each test carries `#[ignore = "T-210: not implemented yet"]` in the spec PR.
+This file only sets the task. Before implementation starts, this task gets its own spec PR. That PR adds the interface stubs, with `todo!()` bodies, and these acceptance tests. Each test is marked `#[ignore = "T-210: not implemented yet"]`. Implementation starts after that spec PR merges. The task-list PR adds no tests and no stubs.
+
+`mouse.rs` is one of the nine files that need GPUI test support on CI. If T-201 finds that support cannot run on CI, this task stops and Khakha decides the fallback. `hit_test.rs` runs on every platform and does not use that support.
 
 ## Performance budget
 
