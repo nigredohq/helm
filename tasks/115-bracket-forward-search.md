@@ -10,7 +10,7 @@ PRD: ED-5, NF-1
 
 ## Crates and public interface
 
-Crates: `helm-editor`, in `src/**` and the new `tests/vim_t115.rs`. Also, under Khakha's grant, one test in `tests/vim_t114.rs` and, once Khakha grants its diff, one benchmark in `crates/helm-bench/benches/vim_objects.rs`. Nothing in `helm-text`.
+Crates: `helm-editor`, in `src/**` and the new `tests/vim_t115.rs`. Also, under Khakha's grant, one test in `tests/vim_t114.rs` and, under Khakha's second grant, one benchmark in `crates/helm-bench/benches/vim_objects.rs`. Nothing in `helm-text`.
 
 No public type, trait or function changes. The work changes crate-private code in `src/motion/vim/object.rs` and the `vim` module docs in `src/vim.rs`:
 
@@ -31,6 +31,14 @@ Quoted as the orchestrator relayed it:
 > 5. [Delete this item if you don't want it.] PR #47's proposals 1 to 3: replace the stale comments at crates/helm-editor/src/vim.rs lines 263 and 264 and line 340, and at the top of crates/helm-editor/tests/vim_harness/mod.rs (lines 13 to 17), with the wording in PR #47's 'Proposals outside the grant'. Put them in one commit of their own, and change nothing else in vim_harness/mod.rs. If a case such as counts (2di( with no pair), a visual selection, several cursors, or . repeat behaves in Vim 9.1 in a way this grant doesn't settle, list it as an open question with Vim's measured result before implementing it."
 
 Item 5 still carries its "[Delete this item if you don't want it.]" marker, and the orchestrator has asked Khakha to confirm it. Its comment edits wait on that answer. Its last sentence applies either way: the cases it names are open questions 1 to 4 below.
+
+## Khakha's grant for the benchmark and the answers
+
+On 6 December 2026 the orchestrator asked: "Approve the benchmark diff and accept the defaults, or change any of them, and the branch can go up as a PR." Khakha's reply, word for word:
+
+> "Approved"
+
+So the diff under "Proposal for grant item 3" is granted as written, and open questions 1 to 5 take their defaults. Grant item 5's comment edits weren't part of that question. They stay out of this PR until Khakha confirms the item.
 
 ## The work
 
@@ -66,7 +74,7 @@ Item 5 still carries its "[Delete this item if you don't want it.]" marker, and 
 
    Vim 9.1 gives `f(a|d)e` for `va(a(a(d` and `f(|)e` for `vi(i(i(d` from `c` in `f(a(bc)d)e`. No other assertion in any existing test file changes: every other test in the workspace passes unchanged.
 6. **`vim.rs`** (grant item 4). "Measured against Vim" drops the forward-search difference and lists what still differs, below. The bracket rules gain a "No pair around the cursor" paragraph, and the visual-mode paragraph the rule in point 2.
-7. **`benches/vim_objects.rs`** (grant item 3). Proposed below, under "Performance budget". Not edited until Khakha grants the diff.
+7. **`benches/vim_objects.rs`** (grant item 3). The diff proposed below, under "Performance budget", as Khakha granted it on 6 December 2026.
 
 ## Choices made and rejected
 
@@ -347,7 +355,7 @@ Rename the benchmark to `di_paren_no_pair_either_way_10mb`, and run it on a copy
      );
 ```
 
-Nothing else in the file changes. The diff passes `rustfmt --check` but hasn't been compiled yet: the build slot was needed elsewhere when it was written.
+Nothing else in the file changes. Khakha granted this diff on 6 December 2026 ("Khakha's grant for the benchmark and the answers", above), and it landed as written. `cargo bench -p helm-bench --locked --bench vim_objects -- --test` runs every benchmark in the file, the renamed one included.
 
 **Why rename it.** CI runs each side's own copy of the bench file, and `bench-compare` compares a benchmark only with the same name on base. With the old name, head's 2 MiB of reading would be compared with base's 1 MiB and fail the 5% gate for work that differs on purpose. With a new name, `bench-compare` lists `di_paren_no_pair_10mb` as removed and `di_paren_no_pair_either_way_10mb` as new, and gates neither on this PR. Later PRs gate the new one. The PR would report the new benchmark's CI criterion means from the bench job's artifact, with no base to compare.
 
@@ -367,7 +375,7 @@ Nothing else in the file changes. The diff passes `rustfmt --check` but hasn't b
 
 ## Open questions for Khakha
 
-The last sentence of grant item 5 asks for these. Each has Vim 9.1's measured result. None blocks: the local work takes each default, and all tests pass with them.
+The last sentence of grant item 5 asks for these. Each has Vim 9.1's measured result. On 6 December 2026 Khakha accepted every default, so each is now the rule this task follows.
 
 1. **`.` after an object that found nothing.** Helm records a change whose object finds nothing as the last change, so `.` runs it again. Vim's `.` runs the last change that did something. From `x` in `xyz (a`, `xda(.` leaves `z (a` in Vim and `yz (a` here. This was true before T-115, but forward search makes the replay find a pair more often: from `a` in `a) b (c)`, `da(W.` leaves `a) b ` here, and in Vim only moves the cursor to `b`. Default: keep Helm's rule and list it in `vim.rs`. Following Vim would change `.` for every command, not only objects, so it would need its own task.
 2. **Counts.** The grant says "the next pair after it". With a count, Vim takes the first opening bracket that brings the count to `n`, as in point 1 of "The work": `d2i(` from `a` in `a ((b) c) d` leaves `a ((|) c) d`, `d2i(` in `a (b) (c) d` finds nothing, and `d2i(` from `a` in `(a ((b) c) d)`, with one pair around the cursor, finds nothing without looking forward. `2di(` acts as `d2i(`. Default: Vim's rule, as implemented.
