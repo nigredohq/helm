@@ -6,9 +6,12 @@
 //! to the changed buffer, selections and session, not drawing or input
 //! delay. None has a target: T-109's task file sets none.
 //!
-//! `di_paren_no_pair_10mb` measures the worst case behind open question 6
-//! of `tasks/109-vim-objects.md`: a bracket object with no enclosing pair
-//! scans 1 MiB of the text before the cursor, the cap T-114 set.
+//! `di_paren_no_pair_either_way_10mb` measures the worst case behind open
+//! question 6 of `tasks/109-vim-objects.md`: a bracket object that finds
+//! no pair reads 1 MiB of the text before the cursor, the cap T-114 set,
+//! and then 1 MiB after it for a pair after the cursor (T-115). It runs on
+//! a copy of the text with every `(` and `)` made a space, so neither scan
+//! finds a bracket.
 
 use std::hint::black_box;
 
@@ -109,6 +112,7 @@ fn vim_objects(c: &mut Criterion) {
     let text = build_text();
     let mut set = BufferSet::new();
     let id = set.add(Buffer::from(text.as_str()));
+    let no_paren_id = set.add(Buffer::from(text.replace(['(', ')'], " ").as_str()));
     let format = FileFormat {
         bom: false,
         line_endings: LineEndings::count(&text),
@@ -244,13 +248,16 @@ fn vim_objects(c: &mut Criterion) {
         )
     });
 
-    let mut editor = editor_at(&middle_comment);
-    let version = set.version(id);
-    group.bench_function("di_paren_no_pair_10mb", |bench| {
+    // The blanked copy has the same bytes everywhere but its brackets, so
+    // `middle_comment` is the same cursor in it.
+    let mut editor = Editor::new(no_paren_id, format);
+    editor.set_selections(middle_comment.clone());
+    let version = set.version(no_paren_id);
+    group.bench_function("di_paren_no_pair_either_way_10mb", |bench| {
         bench.iter(|| run(&mut editor, &mut set, &mut session, &di_paren))
     });
     assert_eq!(
-        set.version(id),
+        set.version(no_paren_id),
         version,
         "di( finds no pair and edits nothing"
     );
