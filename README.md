@@ -60,27 +60,28 @@ Every agent reads the same [AGENTS.md](AGENTS.md). [docs/plan.md](docs/plan.md#h
 
 ## Architecture
 
-One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it.
+One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams: how a keypress becomes text, the threads and processes, and how CI checks a PR.
 
-```
-helm            the binary: startup, settings file, wiring the crates together
-  │
-helm-ui         GPUI views: editor, tabs and splits, file tree, finder,
-  │             terminal and agent panels
-  │
-- - - - - - - - no window below this line: everything below is tested headless - - - -
-  │
-helm-editor     cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)
-  │
-services, run on worker threads against buffer snapshots:
-  helm-syntax    tree-sitter: highlight, fold, indent, outline
-  helm-lsp       LSP client: lazy start, one server per root, idle shutdown
-  helm-project   files, watching, search, git, large files
-  helm-terminal  PTY and emulator, capped scrollback
-  helm-agent     ACP client, edit transactions
-  │
-helm-text       rope behind a Helm trait (ropey), transactions, undo, snapshots,
-                UTF-16 offsets
+```mermaid
+flowchart TB
+    helm["helm: the binary. Startup, settings file, wiring the crates together"]
+    ui["helm-ui: GPUI views. Editor, tabs and splits, file tree, finder, terminal and agent panels"]
+    subgraph headless["No window below this line: everything below is tested headless"]
+        editor["helm-editor: cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)"]
+        subgraph services["Services, run on worker threads against buffer snapshots"]
+            syntax["helm-syntax: tree-sitter. Highlight, fold, indent, outline"]
+            lsp["helm-lsp: LSP client. Lazy start, one server per root, idle shutdown"]
+            project["helm-project: files, watching, search, git, large files"]
+            terminal["helm-terminal: PTY and emulator, capped scrollback"]
+            agent["helm-agent: ACP client, edit transactions"]
+        end
+        text["helm-text: rope behind a Helm trait (ropey), transactions, undo, snapshots, UTF-16 offsets"]
+    end
+    helm --> ui
+    ui --> editor
+    ui --> services
+    editor --> text
+    services --> text
 ```
 
 `helm-text` and `helm-editor` have code. `helm-bench` holds the benchmarks and the `bench-compare` gate, and isn't shipped. The `helm` binary only prints its version, and the other six crates are empty until their phase.
