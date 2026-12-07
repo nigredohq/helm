@@ -27,7 +27,7 @@ The two crates have 12,600 lines of source and 19,500 lines of tests. The tests 
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff | |
 | 7. Agents | ACP client, agent panel, multi-file diff review, one-undo apply | v1 |
 
-v1 is done when Khakha works in Helm for a week instead of VS Code. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
+v1 is done when Khakha works in Helm for a week instead of VS Code. [ROADMAP.md](ROADMAP.md) shows what's in progress and what comes next. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
 
 ## Speed
 

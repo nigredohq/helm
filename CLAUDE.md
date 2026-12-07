@@ -6,7 +6,7 @@ AGENTS.md, imported above, holds the rules for every agent. This file adds how K
 
 ## Project history
 
-Read [docs/history/INDEX.md](docs/history/INDEX.md) before any task that depends on an earlier decision. It is the export of the claude.ai project: thread summaries, decisions, open questions and the state of the repo up to 29 November 2026, with every transcript, prompt and diagram behind them. For anything later, read `git log`, the open PRs and the decision records in [docs/adr/](docs/adr/README.md). Where the history and the repo disagree, the repo is newer.
+Read [docs/history/INDEX.md](docs/history/INDEX.md) before any task that depends on an earlier decision. It is the export of the claude.ai project: thread summaries, decisions, open questions and the state of the repo up to 29 November 2026, with every transcript, prompt and diagram behind them. For anything later, read `git log`, the open PRs and the decision records in [docs/adr/](docs/adr/README.md). [ARCHITECTURE.md](ARCHITECTURE.md) shows how the crates fit together, and [ROADMAP.md](ROADMAP.md) what comes next. Where the history and the repo disagree, the repo is newer.
 
 Never edit anything under `docs/history/`. It is a record.
 
