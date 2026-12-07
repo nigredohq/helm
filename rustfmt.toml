@@ -1,0 +1,8 @@
+# rustfmt settings for the workspace. Everything else is rustfmt's default.
+#
+# cargo fmt takes the edition from Cargo.toml, but rustfmt run on its own,
+# as most editors run it on save, reads only this file. Without these two
+# lines it parses as Rust 2015, rejects the code's let chains, and formats
+# in a different style from CI. Keep them equal to Cargo.toml's edition.
+edition = "2024"
+style_edition = "2024"
