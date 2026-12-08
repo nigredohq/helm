@@ -24,7 +24,18 @@ allow = [
 confidence-threshold = 0.8
 # No dependency uses most of these yet, so don't warn about unused entries.
 unused-allowed-license = "allow"
-exceptions = []
+# Each exception names one crate and allows only that crate's own license.
+# Khakha granted these three on 8 December 2026 for gpui 0.2.2's tree (T-201,
+# NF-12). Helm uses them as unchanged dependencies, so no MPL-2.0 or CC0-1.0
+# code is copied into Helm's source.
+exceptions = [
+    # gpui's macOS build-dependency.
+    { crate = "cbindgen", allow = ["MPL-2.0"] },
+    # Via dirs-sys, dirs and zed-font-kit.
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    # Via naga.
+    { crate = "hexf-parse", allow = ["CC0-1.0"] },
+]
 
 [bans]
 multiple-versions = "warn"
