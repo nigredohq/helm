@@ -35,7 +35,7 @@ jobs:
           rustup toolchain install
           rustup show
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
 
       - name: cargo fmt
         run: cargo fmt --all --check
@@ -52,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: EmbarkStudios/cargo-deny-action@v2.1.1
+      - uses: EmbarkStudios/cargo-deny-action@v2.1.5
         with:
           command: check
           arguments: --all-features --locked
@@ -178,7 +178,7 @@ jobs:
           rustup toolchain install
           (cd "$RUNNER_TEMP/base" && rustup toolchain install)
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           shared-key: bench
 
@@ -283,7 +283,7 @@ jobs:
         if: env.HAS_HEAD == 'true'
         run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         if: env.HAS_HEAD == 'true'
         with:
           shared-key: bench-compare
@@ -369,7 +369,7 @@ jobs:
       - name: Install Rust toolchain
         run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
 
       - name: Run benchmarks
         run: |
