@@ -6,7 +6,7 @@ AGENTS.md, imported above, holds the rules for every agent. This file adds how K
 
 ## Project history
 
-Read [docs/history/INDEX.md](docs/history/INDEX.md) before any task that depends on an earlier decision. It is the export of the claude.ai project: thread summaries, decisions, open questions and the state of the repo up to 29 November 2026, with every transcript, prompt and diagram behind them. For anything later, read `git log`, the open PRs and [docs/decisions.md](docs/decisions.md). Where the history and the repo disagree, the repo is newer.
+Read [docs/history/INDEX.md](docs/history/INDEX.md) before any task that depends on an earlier decision. It is the export of the claude.ai project: thread summaries, decisions, open questions and the state of the repo up to 29 November 2026, with every transcript, prompt and diagram behind them. For anything later, read `git log`, the open PRs and the decision records in [docs/adr/](docs/adr/README.md). [ARCHITECTURE.md](ARCHITECTURE.md) shows how the crates fit together, and [ROADMAP.md](ROADMAP.md) what comes next. Where the history and the repo disagree, the repo is newer.
 
 Never edit anything under `docs/history/`. It is a record.
 
@@ -37,18 +37,10 @@ A task is done only when all of them pass. If one fails, say which, show its out
 
 A local `cargo bench` run shows only that the benchmarks build and run. Label every number from it as local. CI's `bench` job is the speed gate, and AGENTS.md says how to report its numbers.
 
-## Decisions log
+## Decision records
 
-Record each design call Khakha makes in [docs/decisions.md](docs/decisions.md), in the PR that carries the work it affects. Create the file if it doesn't exist yet. Add entries at the end and never rewrite an old one. A decision that reverses an earlier one gets its own entry naming the old one.
+Record each design call Khakha makes as a new ADR in [docs/adr/](docs/adr/README.md), in the PR that carries the work it affects. Use the template in `docs/adr/README.md`, take the next free number, and add a row to its index. Quote Khakha's words where they exist.
 
-```markdown
-## D-NNN: <short title>
+Never rewrite a merged ADR except its Status line. A decision that reverses one gets a new ADR, and the old one's status becomes "Superseded by NNNN".
 
-- Date: 2026-12-07
-- Where: PR #NN, or the thread it came from
-- Decision: Khakha's words, quoted exactly, then one plain sentence saying what changes
-- Options considered: each option, and the one recommended if there was one
-- Affects: task IDs, PRD IDs, files
-```
-
-A decision that grants a change to a protected file is still quoted in the PR description, as AGENTS.md requires. The log adds to that and doesn't replace it. `docs/**` is a protected path, so a PR that touches `docs/decisions.md` needs the `approved-protected` label.
+A decision that grants a change to a protected file is still quoted in the PR description, as AGENTS.md requires. The ADR adds to that and doesn't replace it. `docs/**` is a protected path, so a PR that adds an ADR needs the `approved-protected` label.

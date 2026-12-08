@@ -1,0 +1,58 @@
+name: Task proposal
+description: Propose a change for Khakha to turn into a task spec.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Khakha writes every task spec in `tasks/` and decides what goes into v1. This form proposes a change. It isn't a spec, and no code starts from it. Read [ROADMAP.md](https://github.com/shubhook/helm/blob/main/ROADMAP.md) and the out-of-scope list in [docs/prd.md](https://github.com/shubhook/helm/blob/main/docs/prd.md#out-of-scope-for-v1) first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change
+      description: What Helm should do that it doesn't do today, in two or three sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What this fixes or makes possible. Numbers help, such as a measured time or a count of keystrokes.
+    validations:
+      required: true
+  - type: input
+    id: prd
+    attributes:
+      label: PRD requirements
+      description: The IDs from docs/prd.md this serves, such as ED-5 or NF-1. Write "none" if it serves none.
+    validations:
+      required: true
+  - type: dropdown
+    id: crates
+    attributes:
+      label: Crates it would touch
+      multiple: true
+      options:
+        - helm
+        - helm-ui
+        - helm-editor
+        - helm-syntax
+        - helm-lsp
+        - helm-project
+        - helm-terminal
+        - helm-agent
+        - helm-text
+        - helm-bench
+        - CI or tooling
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+      description: What this proposal leaves out on purpose.
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions
+      description: Choices Khakha would need to make, each with the option you'd pick and why.

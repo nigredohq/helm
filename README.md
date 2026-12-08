@@ -5,7 +5,7 @@
 
 Helm is a native Rust code editor for macOS. The v1 targets are a cold start under 200 ms, full language-server support for TypeScript, JavaScript, Go and Rust, and coding agents hosted over the [Agent Client Protocol](https://agentclientprotocol.com). It has no Electron and no Node runtime.
 
-Coding agents write Helm's code. The maintainer, Khakha, approves each task's spec and tests, then reviews every PR. Every check a machine can run lives in the repo and CI, so an agent can't pass by weakening its grader. [How Helm gets built](#how-helm-gets-built) explains the loop.
+Coding agents write Helm's code. The maintainer, Khakha, writes each task's spec, makes the design calls and reviews every PR. Every check a machine can run lives in the repo and CI, so an agent can't pass by weakening its grader. [How Helm gets built](#how-helm-gets-built) explains the loop.
 
 ## Status
 
@@ -27,7 +27,7 @@ The two crates have 12,600 lines of source and 19,500 lines of tests. The tests 
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff | |
 | 7. Agents | ACP client, agent panel, multi-file diff review, one-undo apply | v1 |
 
-v1 is done when Khakha works in Helm for a week instead of VS Code. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
+v1 is done when Khakha works in Helm for a week instead of VS Code. [ROADMAP.md](ROADMAP.md) shows what's in progress and what comes next. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
 
 ## Speed
 
@@ -48,39 +48,40 @@ All 32 benchmarks are in [baselines/main.toml](crates/helm-bench/baselines/main.
 
 ## How Helm gets built
 
-Each task is a file in [tasks/](tasks/), and the file is the agent's whole brief. One task goes through these steps:
+Khakha writes each task's spec and makes the design calls. Coding agents implement. Every check a machine can run lives in the repo and CI. One task goes through these steps:
 
-1. An agent drafts the spec: the task file, the public interface with `todo!()` bodies, and acceptance tests marked `#[ignore]`. Khakha answers its open questions and approves it.
-2. A second agent implements it in a clean checkout. Without Khakha's written grant, the only change it may make to the spec's tests is deleting the `#[ignore]` lines.
+1. Khakha writes the task file in [tasks/](tasks/). Its spec PR adds the public interface with `todo!()` bodies and acceptance tests marked `#[ignore]`, and merges on its own.
+2. An agent posts a plan and waits for Khakha's go-ahead. Then it implements the task in a clean checkout. Without Khakha's written grant, the only change it may make to the spec's tests is deleting the `#[ignore]` lines. When the spec is unclear, it stops and asks.
 3. CI runs fmt, clippy with warnings as errors, the tests on macOS and Linux, `cargo-deny` for licenses and advisories, and the speed gate.
 4. A protected-paths check fails any PR that touches a task spec, an existing test, a benchmark or a budget, unless Khakha labels it. The paths are listed in [.github/protected-paths.txt](.github/protected-paths.txt).
-5. A council of three agents in different CLIs reviews the PR. Each gives a score and a verdict, and the PR goes round until all three are satisfied. Then Khakha reviews and merges.
+5. A council of three agents in different CLIs reviews the PR. Each gives a score and a verdict, and the PR goes round until all three are satisfied. Then Khakha reviews the diff and merges.
 
-Every agent reads the same [AGENTS.md](AGENTS.md). [docs/plan.md](docs/plan.md#how-agents-do-the-work) has the full process.
+Every agent reads the same [AGENTS.md](AGENTS.md). [CONTRIBUTING.md](CONTRIBUTING.md) draws the loop, and [docs/plan.md](docs/plan.md#how-agents-do-the-work) has the full process. Each design call is recorded in [docs/adr/](docs/adr/README.md).
 
 ## Architecture
 
-One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it.
+One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams: how a keypress becomes text, the threads and processes, and how CI checks a PR.
 
-```
-helm            the binary: startup, settings file, wiring the crates together
-  │
-helm-ui         GPUI views: editor, tabs and splits, file tree, finder,
-  │             terminal and agent panels
-  │
-- - - - - - - - no window below this line: everything below is tested headless - - - -
-  │
-helm-editor     cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)
-  │
-services, run on worker threads against buffer snapshots:
-  helm-syntax    tree-sitter: highlight, fold, indent, outline
-  helm-lsp       LSP client: lazy start, one server per root, idle shutdown
-  helm-project   files, watching, search, git, large files
-  helm-terminal  PTY and emulator, capped scrollback
-  helm-agent     ACP client, edit transactions
-  │
-helm-text       rope behind a Helm trait (ropey), transactions, undo, snapshots,
-                UTF-16 offsets
+```mermaid
+flowchart TB
+    helm["helm: the binary. Startup, settings file, wiring the crates together"]
+    ui["helm-ui: GPUI views. Editor, tabs and splits, file tree, finder, terminal and agent panels"]
+    subgraph headless["No window below this line: everything below is tested headless"]
+        editor["helm-editor: cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)"]
+        subgraph services["Services, run on worker threads against buffer snapshots"]
+            syntax["helm-syntax: tree-sitter. Highlight, fold, indent, outline"]
+            lsp["helm-lsp: LSP client. Lazy start, one server per root, idle shutdown"]
+            project["helm-project: files, watching, search, git, large files"]
+            terminal["helm-terminal: PTY and emulator, capped scrollback"]
+            agent["helm-agent: ACP client, edit transactions"]
+        end
+        text["helm-text: rope behind a Helm trait (ropey), transactions, undo, snapshots, UTF-16 offsets"]
+    end
+    helm --> ui
+    ui --> editor
+    ui --> services
+    editor --> text
+    services --> text
 ```
 
 `helm-text` and `helm-editor` have code. `helm-bench` holds the benchmarks and the `bench-compare` gate, and isn't shipped. The `helm` binary only prints its version, and the other six crates are empty until their phase.
@@ -102,7 +103,7 @@ A local `cargo bench` run shows that the benchmarks build and run. Only CI's sam
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 

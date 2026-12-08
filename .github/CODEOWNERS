@@ -1,0 +1,5 @@
+# Khakha, the maintainer, reviews every PR. GitHub requests a review from
+# the owner below on each PR they didn't open. The ruleset on main doesn't
+# require code-owner review, so this file assigns reviewers and blocks
+# nothing.
+* @shubhook
