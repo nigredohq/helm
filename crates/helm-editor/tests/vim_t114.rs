@@ -87,12 +87,13 @@ fn a_grown_inner_block_of_lines_stops_before_the_line_break() {
 }
 
 #[test]
-fn a_bracket_object_with_no_pair_out_keeps_the_selection() {
-    // Helm's rule: where the object finds nothing, the selection stays.
-    // Vim 9.1 instead leaves `(bc)` selected after the third `a(`, which
-    // `vim.rs` lists as a difference.
+fn a_bracket_object_with_no_pair_out_takes_the_pair_after_the_start() {
+    // No pair is out from `(a(bc)d)`, so the third `a(` takes the pair
+    // after its first char, `(bc)`, as Vim 9.1 does (T-115). The third
+    // `i(` starts from `a(bc)d`, which `(a(bc)d)` encloses, finds no pair
+    // out from that, and the selection stays, as in Vim.
     table(&[
-        ("f(a(b|c)d)e", "va(a(a(d", "f|e"),
+        ("f(a(b|c)d)e", "va(a(a(d", "f(a|d)e"),
         ("f(a(b|c)d)e", "vi(i(i(d", "f(|)e"),
     ]);
 }
