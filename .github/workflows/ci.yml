@@ -236,6 +236,13 @@ jobs:
   # Fails a PR when a benchmark gets slower than its budget. It runs whenever
   # the run is not cancelled, so a failed or skipped shard fails this job
   # instead of skipping it: a skipped job would count as passing.
+  #
+  # A PR that only changes dependency versions gets the same table, but a
+  # benchmark over budget is a warning there, not a failure. A change to the
+  # dependency tree moves where hot loops land in the benchmark binaries,
+  # and on the hosted x86 runners that alone moves a benchmark by 5 to 20%
+  # (PR #61, and its split into #62 and #63). An error from bench-compare
+  # still fails the job.
   bench:
     name: bench
     needs: [bench-plan, bench-shard]
@@ -288,6 +295,38 @@ jobs:
           path: ${{ runner.temp }}/criterion
           merge-multiple: true
 
+      # A PR counts as dependency-only when it changes nothing but Cargo.lock
+      # and Cargo.toml files, and every changed Cargo.toml line is the same
+      # on both sides once its quoted version strings are set aside. HEAD is
+      # the merge of the PR into its base, so this diff is the PR's change.
+      - name: Check whether the PR only changes dependency versions
+        if: env.HAS_HEAD == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          only_deps=true
+          while IFS= read -r file; do
+            case "$file" in
+              Cargo.lock | Cargo.toml | crates/*/Cargo.toml) ;;
+              *) only_deps=false ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA" HEAD)
+          if [ -z "$(git diff --name-only "$BASE_SHA" HEAD)" ]; then
+            only_deps=false
+          fi
+
+          # The changed lines on one side ("-" or "+"), with each quoted
+          # string that starts with a version number replaced by VERSION.
+          changed_lines() {
+            git diff -U0 "$BASE_SHA" HEAD -- Cargo.toml 'crates/*/Cargo.toml' |
+              { grep "^$1[^$1]" || true; } | cut -c2- |
+              sed -E 's/"[=^~<>]*[0-9][^"]*"/"VERSION"/g' | sort
+          }
+          if [ "$only_deps" = true ] && [ "$(changed_lines -)" != "$(changed_lines +)" ]; then
+            only_deps=false
+          fi
+          echo "ONLY_DEPS=$only_deps" >> "$GITHUB_ENV"
+          echo "Dependency-only PR: $only_deps"
+
       - name: Compare against budgets
         if: env.HAS_HEAD == 'true'
         run: |
@@ -299,12 +338,23 @@ jobs:
             fi
             args+=(--head "head-$round")
           done
+          # bench-compare exits 1 when a benchmark is over budget and 2 on an
+          # error. With pipefail, status is bench-compare's exit code.
+          status=0
           {
             echo "## Benchmarks: base ${BASE_SHA::7} vs head"
             echo
             target/debug/bench-compare --criterion-dir "$RUNNER_TEMP/criterion" \
               --budgets crates/helm-bench/budgets.toml "${args[@]}"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+
+          if [ "$status" -eq 1 ] && [ "$ONLY_DEPS" = true ]; then
+            msg="This PR only changes dependency versions, so a benchmark over budget is a warning here, not a failure. Check the table before merging."
+            echo "::warning::$msg"
+            printf '\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$status"
 
   # Keeps a record of benchmark times on main, one artifact per commit.
   bench-record:
