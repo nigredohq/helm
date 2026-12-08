@@ -1,6 +1,6 @@
 # T-202: Load a file and save it atomically, keeping its exact bytes
 
-After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Neither has happened yet. No Phase 2 task comes before it, so it can run alongside T-201.
+After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Khakha ruled on 8 December 2026 that the gate passed. The go-ahead hasn't happened yet. No Phase 2 task comes before it, so it can run alongside T-201.
 
 ## Goal
 

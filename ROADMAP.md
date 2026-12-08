@@ -1,6 +1,6 @@
 # Roadmap
 
-Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file shows where things stand on 7 December 2026 and what comes next.
+Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file shows where things stand on 8 December 2026 and what comes next.
 
 ## Phases
 
@@ -16,7 +16,7 @@ flowchart LR
     p7["7. Agents<br/>ACP client, agent panel,<br/>diff review, one-undo apply"]
     v1(["v1: a week of daily use<br/>instead of VS Code"])
 
-    p0 --> p1 -- "gate not yet ruled" --> p2 --> p3 --> p4 --> p5 --> p6 --> p7 --> v1
+    p0 --> p1 -- "gate passed 8 Dec 2026" --> p2 --> p3 --> p4 --> p5 --> p6 --> p7 --> v1
 
     classDef done fill:#d3f0d8,stroke:#2f7d3a,color:#0b2e12
     classDef review fill:#fff3c4,stroke:#a77d00,color:#3d2e00
@@ -53,11 +53,11 @@ Phase 1's code is merged. Three `helm-editor` follow-ups remain, one at a time i
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-PR #54 proposes T-201 to T-213. They are a proposal until Khakha rules on Phase 1's gate and approves the list. Each task then gets its own spec. Arrows point from a task to the tasks that wait for it.
+Khakha ruled on 8 December 2026 that Phase 1's gate passed. PR #54 adds T-201 to T-213. Each task gets its own spec before implementation. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB
-    gate{{"Phase 1 gate ruling"}}
+    gate{{"Phase 1 gate passed<br/>8 December 2026"}}
     t201["T-201 pin gpui, empty window,<br/>--exit-after-first-frame"]
     t202["T-202 load and save a file<br/>atomically, exact bytes"]
     t203["T-203 measure startup and<br/>memory in macOS CI"]
@@ -83,11 +83,10 @@ flowchart TB
     t203 & t208 & t209 & t210 & t211 & t212 --> t213
 ```
 
-Three things block Phase 2 before any of its code:
+Two things block Phase 2's code:
 
-1. **Khakha's ruling on Phase 1's gate.** Once it passes, `docs/plan.md` gets the sentence "Phase 1's gate passed on <date>".
-2. **GPUI's licenses.** `cargo deny` rejects three crates in gpui 0.2.2's dependency tree: `cbindgen` and `option-ext` (MPL-2.0) and `hexf-parse` (CC0-1.0). Each needs a crate-scoped exception in `deny.toml`, which is Khakha's call, or a feature set that drops it. Turning off default features drops only `option-ext`.
-3. **A macOS runner that presents a Metal frame.** T-201 checks whether GitHub's standard `macos-latest` runner can. If it can't, the NF-1 to NF-4 measurements need the paid `macos-26-xlarge` runner or another approach.
+1. **GPUI's licenses.** `cargo deny` rejects three crates in gpui 0.2.2's dependency tree: `cbindgen` and `option-ext` (MPL-2.0) and `hexf-parse` (CC0-1.0). On 8 December 2026 Khakha chose to allow these three by name, in a `deny.toml` exception PR of its own.
+2. **A macOS runner that presents a Metal frame.** T-201 checks whether GitHub's standard `macos-latest` runner can. If it can't, the NF-1 to NF-4 measurements need the paid `macos-26-xlarge` runner or another approach.
 
 ## Later phases
 

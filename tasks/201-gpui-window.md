@@ -1,6 +1,6 @@
 # T-201: Pin `gpui`, open an empty window, and add `--exit-after-first-frame`
 
-After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Neither has happened yet. T-109's implementation is merged (PR #42), with Khakha's grants on its questions 1 and 2: the `CommandArgs::register` field, and option (a), keeping `vim::keymap()` and `CommandRegistry::with_vim_commands()` as the full keymap and registry.
+After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Khakha ruled on 8 December 2026 that the gate passed. The go-ahead hasn't happened yet. T-109's implementation is merged (PR #42), with Khakha's grants on its questions 1 and 2: the `CommandArgs::register` field, and option (a), keeping `vim::keymap()` and `CommandRegistry::with_vim_commands()` as the full keymap and registry.
 
 ## Goal
 
@@ -92,6 +92,12 @@ The PR reports, labelled local, the median of five launches of `helm --exit-afte
    - option-ext 0.2.0 is a dependency of dirs-sys 0.4.1, which dirs 5.0.1 uses, which zed-font-kit uses. zed-font-kit is the optional `font-kit` dependency. `font-kit` is a default feature, and `wayland` and `x11` turn it on too. `default-features = false`, with those features left off, drops option-ext. A macOS-only targets list does not, while `font-kit` stays on. `all-features = true` means `default-features = false` on the `helm-ui` dependency does not by itself change the deny graph.
 
    So neither option drops all three. A targets list drops none of them. Turning the features off drops option-ext only, and only if deny is not resolving with all features. The rest of the tree is still for this task's `cargo deny` run to list.
+
+   Khakha's answer, 8 December 2026, word for word:
+
+   > **Allow these crates by name.** Add an exception for just these crates to `deny.toml` in its own PR, which needs your grant. Using an MPL crate as an unchanged dependency doesn't copy MPL code into Helm's source. The rule is strict because you set it under NF-12 (license hygiene).
+
+   So the exception names cbindgen, option-ext and hexf-parse, each with only its own license, in a separate PR with Khakha's grant. This task still doesn't edit `deny.toml`. If this task's `cargo deny` run finds another crate the exception doesn't name, it stops and asks.
 2. **GPUI off Linux.** This spec makes `gpui` macOS-only, so the Linux `test` job needs no window or font libraries and no `.github/` change. The other way is installing apt packages in the Linux job, a protected change. Keep the default?
 3. **`runtime_shaders`.** The standard runner's Metal toolchain is unproven (see Shaders). If it lacks the Metal compiler, is `runtime_shaders` acceptable for the gate, given it adds shader compilation to startup?
 4. **A newer `gpui` (default: `=0.2.2`).** As of 5 December 2026, crates.io has no newer version (see the version check). If one is out when this task starts, pin it or stay on the version the Decisions table names? Changing the table's wording is your edit.
