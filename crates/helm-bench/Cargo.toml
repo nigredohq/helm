@@ -21,7 +21,7 @@ bench = false
 helm-editor = { path = "../helm-editor" }
 helm-text = { path = "../helm-text" }
 # bench-compare reads budgets.toml and criterion's estimates.json files.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 toml = { version = "=1.1.8", default-features = false, features = ["std", "serde", "parse"] }
 
 [dev-dependencies]
