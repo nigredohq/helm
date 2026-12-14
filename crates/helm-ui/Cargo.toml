@@ -7,6 +7,12 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# Exposes `helm_ui::test_support`, which names GPUI types, for helm-ui's own
+# tests. Only helm-ui's dev-dependency on itself turns it on. It is not part
+# of helm-ui's public interface, and helm never enables it.
+test-support = ["gpui/test-support"]
+
 [dependencies]
 helm-editor = { path = "../helm-editor" }
 helm-syntax = { path = "../helm-syntax" }
@@ -14,3 +20,12 @@ helm-lsp = { path = "../helm-lsp" }
 helm-project = { path = "../helm-project" }
 helm-terminal = { path = "../helm-terminal" }
 helm-agent = { path = "../helm-agent" }
+
+# T-201: GPUI is macOS-only, so the Linux build of helm-ui has no GPUI in it.
+# `runtime_shaders` compiles the Metal shaders when the app starts, so the
+# build needs no `xcrun metal`. T-201 decides whether to keep it.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+helm-ui = { path = ".", features = ["test-support"] }

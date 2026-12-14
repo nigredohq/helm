@@ -1,1 +1,99 @@
 //! GPUI views: editor, tabs and splits, file tree, finder, terminal and agent panels.
+//!
+//! # The entry point (T-201)
+//!
+//! [`run`] is the one function `helm` calls. It takes [`RunOptions`], which
+//! hold only std and Helm types, and opens the app's window. No GPUI type
+//! appears in [`run`], [`RunOptions`] or [`RunError`], so `helm` never
+//! depends on `gpui`.
+//!
+//! GPUI is a macOS-only dependency. Every module that names a GPUI type is
+//! behind `#[cfg(target_os = "macos")]`. On every other platform [`run`]
+//! returns [`RunError::NoWindowOnPlatform`] and opens nothing.
+//!
+//! # The window
+//!
+//! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
+//! size, centred on the main display, with the system window background. It
+//! draws nothing else.
+//!
+//! # The first-frame callback
+//!
+//! With [`RunOptions::exit_after_first_frame`] set, the root view registers a
+//! callback with GPUI 0.2.2's `Window::on_next_frame` during its first
+//! render. GPUI runs `on_next_frame` callbacks at the start of the next frame
+//! request from the display link, before that request draws anything. By then
+//! the first frame has been drawn and handed to Metal with `present`. It is
+//! not the moment the display shows the frame: GPUI 0.2.2 exposes no
+//! presentation callback. The callback quits the app with exit code 0. This
+//! is the moment NF-3's `hyperfine` run of `helm --exit-after-first-frame`
+//! times.
+//!
+//! # How the app quits on macOS
+//!
+//! GPUI 0.2.2 quits by sending `terminate:` to `NSApplication`, and AppKit
+//! ends the process from inside that call with exit code 0. So on macOS,
+//! [`run`] does not return once the app has started: the process ends when
+//! the app quits.
+
+use std::error::Error;
+use std::fmt;
+
+#[cfg(target_os = "macos")]
+mod app;
+
+#[cfg(all(target_os = "macos", feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_support;
+
+/// The window's title.
+pub const WINDOW_TITLE: &str = "Helm";
+
+/// The window's default content size in points, width then height.
+pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024.0, 768.0);
+
+/// What [`run`] does. Only std and Helm types.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RunOptions {
+    /// Quit with exit code 0 as soon as the first frame has been drawn. NF-3's
+    /// startup measurement times this. See the crate docs for the exact
+    /// moment.
+    pub exit_after_first_frame: bool,
+}
+
+/// Why [`run`] could not run the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RunError {
+    /// Helm has no window on this platform yet. Every platform but macOS
+    /// returns this.
+    NoWindowOnPlatform,
+}
+
+impl fmt::Display for RunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoWindowOnPlatform => f.write_str("Helm has no window on this platform yet"),
+        }
+    }
+}
+
+impl Error for RunError {}
+
+/// Runs the app with `options`.
+///
+/// On macOS it opens the window and runs until the app quits, and the process
+/// ends when it does (see the crate docs). On every other platform it returns
+/// [`RunError::NoWindowOnPlatform`] at once and never panics.
+pub fn run(options: RunOptions) -> Result<(), RunError> {
+    #[cfg(target_os = "macos")]
+    {
+        app::run(options);
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = options;
+        Err(RunError::NoWindowOnPlatform)
+    }
+}
