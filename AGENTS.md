@@ -95,6 +95,10 @@ cargo bench -p helm-bench --locked                              # benchmarks; bu
 
 CI runs the benchmarks on the PR's base commit and on its head, alternating for three rounds on one runner, and `bench-compare` checks the fastest of each side's three medians against `budgets.toml`. A local `cargo bench` run only shows that the benchmarks build and run.
 
+## Commits
+
+Break this work down into incremental commits on top of each other. We don't want anything too small, but we don't want one mega commit either. We want to prioritize each commit shipping incremental work that is reviewable.
+
 ## Commit messages
 
 One short subject line in the style of the existing history (`build: add cargo workspace with ten empty crates`). An optional body says what changed and why. The last line names the task and PRD IDs:

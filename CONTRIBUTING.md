@@ -58,6 +58,10 @@ flowchart TB
 
 Use the "Bug report" issue form. Give the commit, the shortest way to reproduce the bug, and for a Vim bug what Vim 9.1 does with the same keys. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
 
+## Commits
+
+Break this work down into incremental commits on top of each other. We don't want anything too small, but we don't want one mega commit either. We want to prioritize each commit shipping incremental work that is reviewable.
+
 ## Commit messages
 
 One short subject line in the style of the history (`editor: group VS Code typing into undo steps`), an optional body, and a last line naming the task and PRD IDs:
