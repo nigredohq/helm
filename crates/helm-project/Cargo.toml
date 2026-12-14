@@ -9,3 +9,10 @@ publish = false
 
 [dependencies]
 helm-text = { path = "../helm-text" }
+
+[dev-dependencies]
+# Property tests for T-202's acceptance tests. Same version as helm-text's.
+proptest = "=1.12.0"
+# Temporary directories for T-202's file tests. Already in Cargo.lock
+# through proptest.
+tempfile = "=3.27.0"

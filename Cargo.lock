@@ -2644,6 +2644,8 @@ name = "helm-project"
 version = "0.1.0"
 dependencies = [
  "helm-text",
+ "proptest",
+ "tempfile",
 ]
 
 [[package]]
