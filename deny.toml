@@ -35,6 +35,16 @@ exceptions = [
     { crate = "option-ext", allow = ["MPL-2.0"] },
     # Via naga.
     { crate = "hexf-parse", allow = ["CC0-1.0"] },
+    # Khakha granted these three on 14 December 2026 (T-201, NF-12). None is
+    # in the macOS build. cargo-deny checks gpui's Windows and Linux
+    # dependencies too, because this file names no [graph] targets.
+    # gpui's Windows font code, via zed-font-kit.
+    { crate = "dwrote", allow = ["MPL-2.0"] },
+    # Via rav1e, ravif and image.
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+    # Via const-random-macro, const-random, ahash and zed-xim (gpui's x11
+    # feature, which its test-support feature turns on).
+    { crate = "tiny-keccak", allow = ["CC0-1.0"] },
 ]
 
 [bans]
