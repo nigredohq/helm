@@ -726,6 +726,7 @@ def render(report: dict) -> str:
                if mm.get("high_variance")]
     if flagged:
         labels = {key: label for key, _, label, _, _ in METRICS}
+        labels.update({"rss_90s_mib": "Memory at 90 s, RSS", "folder_rss_90s_mib": "Memory at 90 s, RSS (folder)"})
         lines += ["", "High variance, read with care (marked *): " +
                   "; ".join(f"{name}, {labels.get(key, key)} ({key})" for name, key in flagged) + "."]
     if report.get("skipped"):
