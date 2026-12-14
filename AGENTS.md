@@ -58,17 +58,27 @@ Only `helm-ui` may use GPUI or know that a window exists. Nothing below `helm-ui
 
 ## Rules
 
-- Never change a decision in the Decisions table of `docs/plan.md`, or anything under `docs/`. Propose the change in the PR description instead.
+- Never change a decision in the Decisions table of `docs/plan.md`, or anything under `docs/`. Propose the change in the PR description instead. The one exception is a row that the rules under "Speed, memory and safety" tell you to add to `docs/decisions.md` or `docs/unsafe.md`. That row still needs the `approved-protected` label.
 - Never copy code from Zed's editor crates (GPL) or from Helix (MPL-2.0). The `gpui` crate itself is Apache-2.0 and is fine to depend on.
 - Name every outside source you followed (docs, articles, other repos) in the PR description.
 - Add no new dependency without saying why in the PR description.
-- Every `unsafe` block gets a `// SAFETY:` comment explaining why it is sound.
+- `unsafe` follows the rule under "Speed, memory and safety".
 - Never add or remove the `approved-protected` label. Only Khakha does. CI fails a PR that changes a protected path (listed in `.github/protected-paths.txt`) unless the PR has that label.
 - The UI thread never blocks (NF-9). Parsing, LSP traffic, search, git, file IO and agent traffic run on workers against snapshots.
 - An edit to a protected file that the task file doesn't allow needs Khakha's written grant. Quote the grant word for word in the PR description, and make only the change it names. The `approved-protected` label grants nothing by itself. If a grant would need an assertion to change that it doesn't name, stop and ask.
 - Don't read another editor's Vim emulation. Vim behaviour comes from the task file, Vim's `:help` and running Vim itself. Name what you used in the PR description.
 - Report every benchmark number with where it came from. A CI number comes from the bench job's artifact or summary, with the run. A number from your machine is labelled local, and it never stands in for a CI number. Say whether each number is a criterion mean or `bench-compare`'s fastest of three medians.
 - Refresh `crates/helm-bench/baselines/main.toml` only with `crates/helm-bench/baselines/refresh.sh <full sha>`, from a main commit whose `bench-record` artifact hasn't expired. Never edit it by hand or put a local number in it. No check reads it, and no PR is compared with it.
+
+## Speed, memory and safety
+
+Speed and memory are the product. These rules apply to every change.
+
+- A change that makes a measured number worse names that number in its PR description, with its value before and after and the reason the change is worth it. "Measured" means a criterion benchmark in `helm-bench`, a `bench-compare` result in CI, or a metric in `bench/compare/` ([bench/compare/METHOD.md](bench/compare/METHOD.md)).
+- A hot path is code that runs on every keystroke or every frame: the path in [ARCHITECTURE.md](ARCHITECTURE.md)'s "How a keypress becomes text", `helm-editor` commands, and `helm-ui`'s render code. On the UI thread a hot path does no disk or network I/O and no work that grows with the size of the whole document. It works on what changed or what is visible, and hands anything bigger to a worker (NF-9). A PR that changes a hot path reports the numbers of the benchmarks that cover it, from before and after the change, labelled as the benchmark rule above says.
+- Before writing a piece that is new to Helm from scratch (a data structure, an algorithm, a subsystem), read how 2 or 3 open-source projects do it, for example Zed, Helix, Lapce or xi-editor. Read for the design and write Helm's code yourself: the rule against copying from Zed's editor crates and Helix still holds, and so does the rule against reading another editor's Vim emulation. In the same PR, add a row to [docs/decisions.md](docs/decisions.md) with the piece, the projects you read and what you chose, and name the projects in the PR description.
+- `unsafe` appears only in the crates that [docs/unsafe.md](docs/unsafe.md) names. Only Khakha adds a crate to that list, and today it is empty. Each `unsafe` block sits under a `// SAFETY:` comment that names the fact it relies on, such as "`fd` is open and this struct owns it". Every file that contains `unsafe` is a row in the inventory in docs/unsafe.md, added in the PR that brings the file its first `unsafe`. `cargo clippy --workspace --all-targets --locked -- -D warnings` stays the gate.
+- Docs cite code by path and symbol name, for example `crates/helm-text/src/lib.rs`, `TextBuffer`. Never cite a line number: the next edit moves it.
 
 ## Commands
 

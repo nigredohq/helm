@@ -32,6 +32,7 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0019](0019-grok-takes-cursors-council-seat.md) | Grok takes Cursor's council seat and implements most tasks | 2026-12-05 | Accepted, PR #53 open |
 | [0020](0020-spec-first-working-model.md) | Khakha writes the specs; agents implement | 2026-12-07 | Accepted |
 | [0021](0021-gpui-license-exceptions-by-name.md) | gpui's non-permissive dependencies are allowed by name in deny.toml | 2026-12-14 | Accepted |
+| [0022](0022-speed-memory-and-safety-rules.md) | Speed, memory and safety rules for agents | 2026-12-14 | Accepted |
 
 ## Template
 

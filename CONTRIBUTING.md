@@ -48,7 +48,10 @@ flowchart TB
 - For Vim behaviour, use the task file, Vim's `:help` and Vim 9.1 itself. Don't read another editor's Vim emulation.
 - Name every outside source you followed in the PR description.
 - Explain every new dependency in the PR description.
-- Give every `unsafe` block a `// SAFETY:` comment that says why it's sound.
+- Use `unsafe` only in a crate that [docs/unsafe.md](docs/unsafe.md) names (none yet). Put each block under a `// SAFETY:` comment that names the fact it relies on, and add the file to that inventory.
+- If your change makes a measured number worse, name the number, before and after, and why in the PR. A change to a per-keystroke or per-frame path reports its benchmark numbers from before and after, and does no disk or network I/O and no whole-document work on the UI thread.
+- Before writing something new to Helm from scratch, read how 2 or 3 open-source projects do it and log it in [docs/decisions.md](docs/decisions.md).
+- In docs, cite code by path and symbol name, never by line number.
 - Report benchmark numbers with where they came from. A number from your machine is labelled local and never stands in for a CI number.
 
 ## Reporting bugs
