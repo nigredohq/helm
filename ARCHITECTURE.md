@@ -172,7 +172,7 @@ Required checks on main are `test (ubuntu-latest)`, `test (macos-latest)`, `prot
 - Every edit goes through a `Transaction`. Commands that only move selections aren't transactions and aren't undone.
 - A new line uses the buffer's `FileFormat::newline`, never a hard-coded `"\n"`.
 - Workers read snapshots. Nothing off the UI thread holds the live buffer.
-- Each `unsafe` block has a `// SAFETY:` comment. Phase 1 has none.
+- `unsafe` only in the crates [docs/unsafe.md](docs/unsafe.md) names, each block under a `// SAFETY:` comment, each file in that inventory. Phase 1 has none.
 
 ## More detail
 

@@ -1,6 +1,6 @@
 # Helm
 
-[![CI](https://github.com/shubhook/helm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shubhook/helm/actions/workflows/ci.yml)
+[![CI](https://github.com/nigredohq/helm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nigredohq/helm/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 Helm is a native Rust code editor for macOS. The v1 targets are a cold start under 200 ms, full language-server support for TypeScript, JavaScript, Go and Rust, and coding agents hosted over the [Agent Client Protocol](https://agentclientprotocol.com). It has no Electron and no Node runtime.
@@ -9,23 +9,28 @@ Coding agents write Helm's code. The maintainer, Khakha, writes each task's spec
 
 ## Status
 
-Phase 1 of 8, the headless text core, is code-complete. Phase 2 adds the window, so today there is no app to run. What exists is the editing engine that the window will drive, tested without a GPU:
+Phase 1 of 8, the headless text core, is done. Khakha ruled on 8 December 2026 that its gate passed. Phase 2 adds the window and has started. There is no app to run yet. `cargo run -p helm` prints the version and exits. What exists is the editing engine that the window will drive, tested without a GPU:
 
 - `helm-text`: a rope buffer behind Helm's own trait, with byte, char, line and UTF-16 offsets, transactions across several buffers, undo and redo, snapshots for worker threads, and line-ending and BOM preservation.
 - `helm-editor`: selections and multiple cursors, a command registry, a keymap engine with modes, VS Code bindings with VS Code's undo grouping, and Vim's normal, insert and visual modes with motions, operators, counts, text objects, registers, `.` repeat and `:w` `:q` `:e`.
 
-The two crates have 12,600 lines of source and 19,500 lines of tests. The tests include property tests, such as N cursors typing giving the same text as N single edits, and an oracle that checks random Vim motions against a plain-string model of Vim's rules. Agents measured those rules by running Vim 9.1, and the `vim` module docs list each place Helm still differs. CI runs the tests on macOS and Linux.
+The two crates have 12,800 lines of source and 19,800 lines of tests. The tests include property tests, such as N cursors typing giving the same text as N single edits, and an oracle that checks random Vim motions against a plain-string model of Vim's rules. Agents measured those rules by running Vim 9.1, and the `vim` module docs list each place Helm still differs. CI runs the tests on macOS and Linux.
 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0. Foundations | Workspace, CI, license checks, agent instructions, benchmark harness | Done |
-| 1. Headless core | Rope, transactions, undo, multi-cursor, commands, VS Code and Vim keymaps | Code-complete, gate not yet ruled on |
-| 2. Window and rendering | GPUI window, text shaping, scrolling, input and IME, open, edit and save one file | Next |
+| 1. Headless core | Rope, transactions, undo, multi-cursor, commands, VS Code and Vim keymaps | Done, gate passed 8 December 2026 |
+| 2. Window and rendering | GPUI window, text shaping, scrolling, input and IME, open, edit and save one file | Started |
 | 3. Syntax | tree-sitter highlight, indent, fold and outline | |
 | 4. Project | File tree, fuzzy finder, project search, tabs, splits, large files | |
 | 5. Language servers | TS, gopls, rust-analyzer | |
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff | |
 | 7. Agents | ACP client, agent panel, multi-file diff review, one-undo apply | v1 |
+
+Phase 2 is split into T-201 to T-213 ([tasks/](tasks/)). The spec PRs for the first two have merged. Each added its public interface with `todo!()` bodies and acceptance tests marked `#[ignore]`, and the implementations come next:
+
+- T-201 pins `gpui` 0.2.2 in `helm-ui` and stubs the app that opens an empty window and draws its first frame.
+- T-202 stubs loading and saving a file in `helm-project`, keeping its bytes, line endings and BOM exactly, and the 10,000-line test file that later tasks share.
 
 v1 is done when Khakha works in Helm for a week instead of VS Code. [ROADMAP.md](ROADMAP.md) shows what's in progress and what comes next. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
 
@@ -33,7 +38,7 @@ v1 is done when Khakha works in Helm for a week instead of VS Code. [ROADMAP.md]
 
 A fast editor is the point of Helm, so CI gates speed on every PR. The bench job runs each benchmark on the PR's base commit and on its head, alternating for three rounds on one runner. It fails the PR if the head's fastest median is more than 5% slower than the base's ([budgets.toml](crates/helm-bench/budgets.toml)). Shared runners are too noisy for fixed millisecond limits, so no PR is compared with an older run.
 
-Some of main's numbers, as criterion medians per iteration from CI's `bench-record` job at commit [`bc495ec`](https://github.com/shubhook/helm/actions/runs/46264206860) on `ubuntu-latest`. All of them run on a 10 MiB text of mixed ASCII, accented, CJK and emoji lines:
+Some of main's numbers, as criterion medians per iteration from CI's `bench-record` job at commit [`bc495ec`](https://github.com/nigredohq/helm/actions/runs/46264206860) on `ubuntu-latest`. All of them run on a 10 MiB text of mixed ASCII, accented, CJK and emoji lines:
 
 | Benchmark | What one iteration does | Median |
 | --- | --- | --- |
@@ -44,7 +49,19 @@ Some of main's numbers, as criterion medians per iteration from CI's `bench-reco
 | `typing/type_10_chars_undo_1000_cursors_10mb` | Type 10 chars at 1,000 cursors, then undo | 11.2 ms |
 | `vim/dd_undo_1000_cursors_10mb` | Vim `dd` at 1,000 cursors, then undo | 2.8 ms |
 
-All 32 benchmarks are in [baselines/main.toml](crates/helm-bench/baselines/main.toml). The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, need a window. They get their first measurements in Phase 2.
+All 32 benchmarks are in [baselines/main.toml](crates/helm-bench/baselines/main.toml). The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, need a window. They get their first measurements in Phase 2: T-203 adds a macOS CI job for startup and memory, and T-213 measures keypress to pixel and frame time.
+
+## Performance vs VS Code and Zed
+
+<!-- bench-compare:start -->
+This section will hold a table comparing Helm with VS Code and Zed on one Mac. It covers launch to first window, ready time and CPU until ready, peak and settled memory, idle CPU, quit time, and opening a 10,000-line file, a 10 MiB file and the Go repository (14,132 files). [bench/compare/METHOD.md](bench/compare/METHOD.md) defines each metric and flags the ones that vary between runs. Helm can't open a window yet, so the table arrives once T-201 to T-203 land and Helm's column holds measured numbers. No number here will be estimated.
+
+The harness in [bench/compare/](bench/compare/README.md) already runs, and measures VS Code and Zed today. Its results are in [bench/compare/results/](bench/compare/results/). To run it and write the table here:
+
+```sh
+bench/compare/run.sh --update-readme
+```
+<!-- bench-compare:end -->
 
 ## How Helm gets built
 
@@ -84,7 +101,9 @@ flowchart TB
     services --> text
 ```
 
-`helm-text` and `helm-editor` have code. `helm-bench` holds the benchmarks and the `bench-compare` gate, and isn't shipped. The `helm` binary only prints its version, and the other six crates are empty until their phase.
+`helm-text` and `helm-editor` have code. `helm-ui` and `helm-project` have Phase 2's stubs and ignored acceptance tests. `helm-bench` holds the benchmarks and the `bench-compare` gate, and isn't shipped. The `helm` binary only prints its version, and `helm-syntax`, `helm-lsp`, `helm-terminal` and `helm-agent` are empty until their phase.
+
+Outside the crates, [tasks/](tasks/) holds the task specs, [docs/](docs/) the PRD, plan, research and decision records, and [bench/compare/](bench/compare/README.md) the comparison with VS Code and Zed.
 
 ## Building and testing
 

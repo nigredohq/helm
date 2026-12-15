@@ -3,3 +3,4 @@
 *.profraw
 __pycache__/
 *.proptest-regressions
+/bench/compare/.work

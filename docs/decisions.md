@@ -1,0 +1,13 @@
+# Implementation decisions and prior art
+
+AGENTS.md's "Speed, memory and safety" section says: before writing a piece that is new to Helm from scratch, read how 2 or 3 open-source projects do it. This file logs what was read and what was chosen. Add a row in the PR that adds the piece, and name the same projects in the PR description.
+
+This log is for choices the task spec leaves to the implementer. A design call Khakha makes goes in an ADR in [adr/](adr/README.md) instead, and the row can link to it.
+
+Read for the design and write Helm's own code. Copy nothing from Zed's editor crates (GPL) or Helix (MPL-2.0), and don't read another editor's Vim emulation (AGENTS.md, "Rules").
+
+Cite code by path and symbol name, never by line number.
+
+| Date | Piece | Where in Helm | Projects read | Choice | PR |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-14 | Measuring editors from outside: process-tree memory and CPU sampling, "ready" when CPU settles, idle CPU, quit time | `bench/compare/winwatch.swift`, `bench/compare/compare.py` | RSCode `port/tools/bench`, `port/tools/bench-memory.swift`, `port/results/benchmark.md` (https://github.com/rokartur/rscode, Apache-2.0). Only one project: this row predates the rule. | Sample every process of the tree with `proc_pid_rusage` every 100 ms; ready is the start of 2 s with under 10% of a core in each 0.5 s, as RSCode defines it; quit is the quit Apple event until the tree is gone. Helm adds a large-folder scenario, alternating rounds and automatic high-variance flags. [bench/compare/METHOD.md](../bench/compare/METHOD.md) has the details. | #71 |
