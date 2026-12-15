@@ -99,6 +99,14 @@ CI runs the benchmarks on the PR's base commit and on its head, alternating for 
 
 Break this work down into incremental commits on top of each other. We don't want anything too small, but we don't want one mega commit either. We want to prioritize each commit shipping incremental work that is reviewable.
 
+## PR descriptions
+
+- Fill in [the PR template](.github/pull_request_template.md): Summary, What, Why, How, Progress, Helm details.
+- Bullets only, no paragraphs. Keep the whole description under about 30 lines.
+- Don't over-explain. Add detail only when a reviewer asks for it.
+- What the rules above require in a PR description (grants quoted word for word, outside sources, new dependencies, a number that got worse) goes in as a bullet under What or How.
+- Copy the benchmark table from the `bench` job's summary into Helm details, keeping only the rows this PR touches.
+
 ## Commit messages
 
 One short subject line in the style of the existing history (`build: add cargo workspace with ten empty crates`). An optional body says what changed and why. The last line names the task and PRD IDs:
