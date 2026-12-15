@@ -341,12 +341,38 @@ jobs:
           # bench-compare exits 1 when a benchmark is over budget and 2 on an
           # error. With pipefail, status is bench-compare's exit code.
           status=0
+          out="$RUNNER_TEMP/bench-compare.md"
+          target/debug/bench-compare --criterion-dir "$RUNNER_TEMP/criterion" \
+            --budgets crates/helm-bench/budgets.toml "${args[@]}" | tee "$out" || status=$?
+
+          # The summary stays short enough to paste into a PR description's
+          # Helm details: the verdict, then every benchmark that is not ok
+          # plus the five largest changes, then the full table folded away.
+          rows=$(grep '^| ' "$out" | grep -v '^| benchmark |\|^| ---' || true)
+          if [ -z "$rows" ]; then
+            # bench-compare failed before printing a table. Its error is in the log.
+            printf '## Benchmarks\n\nbench-compare exited with %s. See the job log.\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
+          short=$(awk -F' *[|] *' '{
+              c = $5; sub(/%/, "", c); a = (c == "n/a") ? 0 : (c + 0 < 0 ? -c : c + 0)
+              keep = ($7 != "ok") ? 1e9 : a
+              printf "%s\t| %s | %s → %s | %s | %s |\n", keep, $2, $3, $4, $5, $7
+            }' <<< "$rows" | sort -t$'\t' -k1,1 -g -r | awk -F'\t' '$1 >= 1e9 || n++ < 5 { print $2 }')
           {
             echo "## Benchmarks: base ${BASE_SHA::7} vs head"
             echo
-            target/debug/bench-compare --criterion-dir "$RUNNER_TEMP/criterion" \
-              --budgets crates/helm-bench/budgets.toml "${args[@]}"
-          } | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+            tail -n 1 "$out"
+            echo
+            echo "| benchmark | base → head | change | result |"
+            echo "| --- | --- | ---: | --- |"
+            echo "$short"
+            echo
+            echo "<details><summary>All $(wc -l <<< "$rows" | tr -d ' ') benchmarks</summary>"
+            echo
+            grep -v '^No benchmark regressed\|^Regressed past budget' "$out"
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$status" -eq 1 ] && [ "$ONLY_DEPS" = true ]; then
             msg="This PR only changes dependency versions, so a benchmark over budget is a warning here, not a failure. Check the table before merging."
