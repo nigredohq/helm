@@ -1,6 +1,6 @@
 # 0010. Benchmarks run in CI and compare each PR's base and head on one runner
 
-- Status: Accepted
+- Status: Accepted. Its `main.toml` bullet is superseded by [0023](0023-skip-checks-without-code-and-drop-the-baseline-file.md)
 - Date: 2026-10-13 (no dedicated machine), 2026-10-13 (base against head), 2026-11-09 (sharding)
 - Decided by: Khakha
 

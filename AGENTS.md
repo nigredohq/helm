@@ -68,7 +68,6 @@ Only `helm-ui` may use GPUI or know that a window exists. Nothing below `helm-ui
 - An edit to a protected file that the task file doesn't allow needs Khakha's written grant. Quote the grant word for word in the PR description, and make only the change it names. The `approved-protected` label grants nothing by itself. If a grant would need an assertion to change that it doesn't name, stop and ask.
 - Don't read another editor's Vim emulation. Vim behaviour comes from the task file, Vim's `:help` and running Vim itself. Name what you used in the PR description.
 - Report every benchmark number with where it came from. A CI number comes from the bench job's artifact or summary, with the run. A number from your machine is labelled local, and it never stands in for a CI number. Say whether each number is a criterion mean or `bench-compare`'s fastest of three medians.
-- Refresh `crates/helm-bench/baselines/main.toml` only with `crates/helm-bench/baselines/refresh.sh <full sha>`, from a main commit whose `bench-record` artifact hasn't expired. Never edit it by hand or put a local number in it. No check reads it, and no PR is compared with it.
 
 ## Speed, memory and safety
 
