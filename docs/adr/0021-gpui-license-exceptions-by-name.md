@@ -1,6 +1,6 @@
 # 0021. gpui's non-permissive dependencies are allowed by name in deny.toml
 
-- Status: Accepted
+- Status: Accepted. The `dwrote` and `libfuzzer-sys` exceptions are superseded by [0024](0024-deny-checks-only-macos-and-linux.md)
 - Date: 2026-12-08 (first three crates), 2026-12-14 (three more)
 - Decided by: Khakha
 
