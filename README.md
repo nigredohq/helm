@@ -67,11 +67,11 @@ bench/compare/run.sh --update-readme
 
 Khakha writes each task's spec and makes the design calls. Coding agents implement. Every check a machine can run lives in the repo and CI. One task goes through these steps:
 
-1. Khakha writes the task file in [tasks/](tasks/). Its spec PR adds the public interface with `todo!()` bodies and acceptance tests marked `#[ignore]`, and merges on its own.
+1. Khakha writes the task file in [tasks/](tasks/). Its spec PR adds the public interface with `todo!()` bodies and acceptance tests marked `#[ignore]`, and merges on its own. A task above `helm-editor` puts the spec in the first commit of its one PR.
 2. An agent posts a plan and waits for Khakha's go-ahead. Then it implements the task in a clean checkout. Without Khakha's written grant, the only change it may make to the spec's tests is deleting the `#[ignore]` lines. When the spec is unclear, it stops and asks.
 3. CI runs fmt, clippy with warnings as errors, the tests on macOS and Linux, `cargo-deny` for licenses and advisories, and the speed gate.
 4. A protected-paths check fails any PR that touches a task spec, an existing test, a benchmark or a budget, unless Khakha labels it. The paths are listed in [.github/protected-paths.txt](.github/protected-paths.txt).
-5. A council of three agents in different CLIs reviews the PR. Each gives a score and a verdict, and the PR goes round until all three are satisfied. Then Khakha reviews the diff and merges.
+5. Agents in other CLIs review the PR: three for `helm-text`, threading, `unsafe` or a lower crate's public interface, one otherwise, for at most two rounds. Then Khakha reviews the diff and merges.
 
 Every agent reads the same [AGENTS.md](AGENTS.md). [CONTRIBUTING.md](CONTRIBUTING.md) draws the loop, and [docs/plan.md](docs/plan.md#how-agents-do-the-work) has the full process. Each design call is recorded in [docs/adr/](docs/adr/README.md).
 

@@ -1,6 +1,6 @@
 # 0011. Every task is a spec PR, then an implementation PR, behind protected paths
 
-- Status: Accepted
+- Status: Accepted. For tasks above `helm-editor`, partly superseded by [0025](0025-smaller-council-and-one-pr-for-ui-tasks.md)
 - Date: 2026-10-13
 - Decided by: Khakha
 

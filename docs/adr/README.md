@@ -21,8 +21,8 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0008](0008-public-repo-from-the-start.md) | The repository is public from the start | 2026-10-13 | Accepted |
 | [0009](0009-v1-scope-and-non-goals.md) | v1 scope and non-goals | 2026-10-13 | Accepted |
 | [0010](0010-benchmarks-compare-base-and-head.md) | Benchmarks run in CI and compare each PR's base and head on one runner | 2026-10-13 | Accepted |
-| [0011](0011-spec-pr-then-implementation-pr.md) | Every task is a spec PR, then an implementation PR, behind protected paths | 2026-10-13 | Accepted |
-| [0012](0012-council-review.md) | A council of three agents reviews each spec and implementation PR | 2026-11-09 | Accepted |
+| [0011](0011-spec-pr-then-implementation-pr.md) | Every task is a spec PR, then an implementation PR, behind protected paths | 2026-10-13 | Accepted, partly superseded by 0025 |
+| [0012](0012-council-review.md) | A council of three agents reviews each spec and implementation PR | 2026-11-09 | Superseded by 0025 |
 | [0013](0013-task-speed-targets-are-review-aids.md) | A task's speed target is a review aid, not a gate | 2026-11-09 | Accepted |
 | [0014](0014-vim-behaviour-measured-against-vim.md) | Vim behaviour comes from running Vim 9.1, and some differences stay | 2026-11-27 | Accepted |
 | [0015](0015-vscode-undo-grouping.md) | VS Code-mode typing groups into undo steps | 2026-11-28 | Accepted |
@@ -33,6 +33,7 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0020](0020-spec-first-working-model.md) | Khakha writes the specs; agents implement | 2026-12-07 | Accepted |
 | [0021](0021-gpui-license-exceptions-by-name.md) | gpui's non-permissive dependencies are allowed by name in deny.toml | 2026-12-14 | Accepted |
 | [0022](0022-speed-memory-and-safety-rules.md) | Speed, memory and safety rules for agents | 2026-12-14 | Accepted |
+| [0025](0025-smaller-council-and-one-pr-for-ui-tasks.md) | A smaller council, and one PR for tasks above helm-editor | 2026-12-17 | Accepted |
 
 ## Template
 
