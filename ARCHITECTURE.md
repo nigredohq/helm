@@ -163,7 +163,7 @@ flowchart TB
     paths -- "fails unless Khakha adds<br/>approved-protected" --> label{{"label"}}
 ```
 
-Required checks on main are `test (ubuntu-latest)`, `test (macos-latest)`, `protected-paths` and `bench`. `cargo-deny` runs on every PR but isn't required. After a merge, `bench-record` stores main's numbers as an artifact, and `crates/helm-bench/baselines/refresh.sh` copies them into `baselines/main.toml` ([ADR 0010](docs/adr/0010-benchmarks-compare-base-and-head.md)).
+Required checks on main are `test (ubuntu-latest)`, `test (macos-latest)`, `protected-paths` and `bench`. `cargo-deny` runs on every PR but isn't required. A PR that changes no Rust, Cargo or CI file skips the Rust steps of `test` and the benchmarks, and both checks still pass. After a merge, `bench-record` stores main's numbers as an artifact for 90 days ([ADR 0010](docs/adr/0010-benchmarks-compare-base-and-head.md), [ADR 0023](docs/adr/0023-skip-checks-without-code-and-drop-the-baseline-file.md)).
 
 ## Invariants to keep
 

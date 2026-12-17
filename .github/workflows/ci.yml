@@ -16,6 +16,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # A PR whose changed files match none of these skips the Rust steps of
+  # `test` and the benchmarks. Its jobs still run and pass, so the required
+  # checks report. A push to main always runs everything.
+  CODE_PATHS: '^(crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|\.github/workflows/ci\.yml$)'
 
 jobs:
   test:
@@ -28,22 +32,43 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
+      - name: Check for code changes
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            changed=$(git diff --name-only "$BASE_SHA" HEAD)
+            if ! grep -qE "$CODE_PATHS" <<< "$changed"; then
+              code=false
+              echo "::notice::This PR changes no Rust, Cargo or CI file, so the Rust steps are skipped."
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
       # rustup reads rust-toolchain.toml, so this installs the pinned
       # version and its components instead of the runner's default Rust.
       - name: Install Rust toolchain
+        if: steps.diff.outputs.code == 'true'
         run: |
           rustup toolchain install
           rustup show
 
       - uses: Swatinem/rust-cache@v2.9.3
+        if: steps.diff.outputs.code == 'true'
 
       - name: cargo fmt
+        if: steps.diff.outputs.code == 'true'
         run: cargo fmt --all --check
 
       - name: cargo clippy
+        if: steps.diff.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: cargo test
+        if: steps.diff.outputs.code == 'true'
         run: cargo test --workspace --locked
 
   cargo-deny:
@@ -105,6 +130,16 @@ jobs:
       - name: Plan shards
         id: plan
         run: |
+          changed=$(git diff --name-only "$BASE_SHA" HEAD)
+          if ! grep -qE "$CODE_PATHS" <<< "$changed"; then
+            msg="This PR changes no Rust, Cargo or CI file, so there is nothing to benchmark."
+            echo "::notice::$msg"
+            printf '## Benchmarks\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "has_head=false" >> "$GITHUB_OUTPUT"
+            echo "shards=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           list_benches() {
             cargo metadata --no-deps --format-version 1 --locked |
               jq -r '.packages[] | select(.name == "helm-bench") | .targets[]
@@ -268,7 +303,7 @@ jobs:
             exit 1
           fi
           if [ "$HAS_HEAD" != true ]; then
-            echo "The head commit has no benchmarks, so there is nothing to compare."
+            echo "bench-plan found nothing to compare. Its summary says why."
             exit 0
           fi
           if [ "$SHARD_RESULT" != success ]; then
