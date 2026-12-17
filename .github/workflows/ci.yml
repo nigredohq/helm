@@ -76,8 +76,9 @@ jobs:
         shell: bash
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      # Upper bound on parallel bench-shard jobs. Targets are dealt out
-      # round-robin, so a shard holds at most ceil(targets / MAX_SHARDS).
+      # The number of parallel bench-shard jobs. Each shard lists every
+      # benchmark id on both sides and takes every MAX_SHARDS-th one, so the
+      # ids of one bench target spread over all shards.
       MAX_SHARDS: 8
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -130,20 +131,12 @@ jobs:
             echo "has_base=false" >> "$GITHUB_OUTPUT"
           fi
 
-          # Targets on either side, so a benchmark that head removes still
-          # runs on base and shows up as removed.
-          shards=$(printf '%s\n%s\n' "$head_benches" "$base_benches" | sort -u |
-            jq -R -s -c --argjson max "$MAX_SHARDS" '
-              split("\n") | map(select(length > 0)) as $t
-              | ([$max, ($t | length)] | min) as $n
-              | [range($n) as $i
-                 | {index: $i,
-                    targets: ([range($i; $t | length; $n) as $j | $t[$j]] | join(" "))}]')
+          shards=$(jq -c -n --argjson n "$MAX_SHARDS" '[range($n)]')
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Shards: $shards"
 
   bench-shard:
-    name: bench-shard (${{ matrix.shard.targets }})
+    name: bench-shard (${{ matrix.shard }})
     needs: bench-plan
     if: needs.bench-plan.outputs.has_head == 'true'
     runs-on: ubuntu-latest
@@ -157,7 +150,8 @@ jobs:
         shell: bash
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      TARGETS: ${{ matrix.shard.targets }}
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
       # Criterion flags for every run. 10 s of measurement keeps the 100
       # samples from being cut short on a slow runner.
       BENCH_FLAGS: --warm-up-time 3 --measurement-time 10
@@ -182,48 +176,53 @@ jobs:
         with:
           shared-key: bench
 
-      # A target that exists on only one side runs on that side only.
-      - name: Build benchmarks
+      # Builds every bench target on both sides, then lists each side's
+      # benchmark ids as "<target> <id>" lines. This shard takes every
+      # SHARDS-th id of the sorted ids from either side, so a benchmark that
+      # head removes still runs on base and shows up as removed.
+      - name: Build and list benchmarks
         run: |
-          list_benches() {
-            cargo metadata --no-deps --format-version 1 --locked |
-              jq -r '.packages[] | select(.name == "helm-bench") | .targets[]
-                     | select(.kind | index("bench")) | .name'
+          list_ids() {
+            for t in $(cargo metadata --no-deps --format-version 1 --locked |
+                jq -r '.packages[] | select(.name == "helm-bench") | .targets[]
+                       | select(.kind | index("bench")) | .name'); do
+              cargo bench -p helm-bench --locked --bench "$t" -- --list |
+                sed -n 's/: benchmark$//p' | sed "s|^|$t |"
+            done
           }
-          head_benches=$(list_benches)
-          base_benches=$(cd "$RUNNER_TEMP/base" && list_benches)
-
-          head_args=""
-          base_args=""
-          for t in $TARGETS; do
-            if grep -qx "$t" <<< "$head_benches"; then head_args+=" --bench $t"; fi
-            if grep -qx "$t" <<< "$base_benches"; then base_args+=" --bench $t"; fi
-          done
-          echo "HEAD_ARGS=$head_args" >> "$GITHUB_ENV"
-          echo "BASE_ARGS=$base_args" >> "$GITHUB_ENV"
-
-          if [ -n "$head_args" ]; then
-            cargo bench -p helm-bench --locked $head_args --no-run
+          cargo bench -p helm-bench --locked --no-run
+          list_ids > "$RUNNER_TEMP/head-ids"
+          if (cd "$RUNNER_TEMP/base" && cargo metadata --no-deps --format-version 1 --locked |
+              jq -e '.packages[] | select(.name == "helm-bench")' > /dev/null); then
+            (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked --no-run && list_ids) > "$RUNNER_TEMP/base-ids"
+          else
+            : > "$RUNNER_TEMP/base-ids"
           fi
-          if [ -n "$base_args" ]; then
-            (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked $base_args --no-run)
-          fi
+          cut -d' ' -f2 "$RUNNER_TEMP/head-ids" "$RUNNER_TEMP/base-ids" | sort -u |
+            awk -v n="$SHARDS" -v i="$SHARD" '(NR - 1) % n == i' > "$RUNNER_TEMP/mine"
+          echo "This shard runs:"
+          cat "$RUNNER_TEMP/mine"
 
-      # Alternating base and head spreads any slowdown of the runner over
-      # both sides instead of landing on one.
+      # For each id, base and head alternate, so any slowdown of the runner
+      # is spread over both sides instead of landing on one.
       - name: Run benchmarks
         run: |
+          target_of() { awk -v id="$1" '$2 == id { print $1 }' "$2"; }
           for round in $(seq "$ROUNDS"); do
-            if [ -n "$BASE_ARGS" ]; then
-              echo "::group::base, round $round"
-              (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked $BASE_ARGS -- $BENCH_FLAGS --save-baseline "base-$round")
-              echo "::endgroup::"
-            fi
-            if [ -n "$HEAD_ARGS" ]; then
-              echo "::group::head, round $round"
-              cargo bench -p helm-bench --locked $HEAD_ARGS -- $BENCH_FLAGS --save-baseline "head-$round"
-              echo "::endgroup::"
-            fi
+            while read -r id; do
+              t=$(target_of "$id" "$RUNNER_TEMP/base-ids")
+              if [ -n "$t" ]; then
+                echo "::group::base, round $round, $id"
+                (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked --bench "$t" -- --exact "$id" $BENCH_FLAGS --save-baseline "base-$round" < /dev/null)
+                echo "::endgroup::"
+              fi
+              t=$(target_of "$id" "$RUNNER_TEMP/head-ids")
+              if [ -n "$t" ]; then
+                echo "::group::head, round $round, $id"
+                cargo bench -p helm-bench --locked --bench "$t" -- --exact "$id" $BENCH_FLAGS --save-baseline "head-$round" < /dev/null
+                echo "::endgroup::"
+              fi
+            done < "$RUNNER_TEMP/mine"
           done
 
       - uses: actions/upload-artifact@v7.0.2
