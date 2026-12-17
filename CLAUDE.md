@@ -39,8 +39,8 @@ A local `cargo bench` run shows only that the benchmarks build and run. Label ev
 
 ## Decision records
 
-Record each design call Khakha makes as a new ADR in [docs/adr/](docs/adr/README.md), in the PR that carries the work it affects. Use the template in `docs/adr/README.md`, take the next free number, and add a row to its index. Quote Khakha's words where they exist.
+Record each design call Khakha makes as a new ADR in [docs/adr/](docs/adr/README.md), in the PR that carries the work it affects. Use the template in `docs/adr/README.md` and take the next free number. There is no index to update. Quote Khakha's words where they exist.
 
 Never rewrite a merged ADR except its Status line. A decision that reverses one gets a new ADR, and the old one's status becomes "Superseded by NNNN".
 
-A decision that grants a change to a protected file is still quoted in the PR description, as AGENTS.md requires. The ADR adds to that and doesn't replace it. `docs/**` is a protected path, so a PR that adds an ADR needs the `approved-protected` label.
+A decision that grants a change to a protected file is still quoted in the PR description, as AGENTS.md requires. The ADR adds to that and doesn't replace it. Adding an ADR needs no label, but changing a merged ADR's Status line does, as does any other file under `docs/`.
