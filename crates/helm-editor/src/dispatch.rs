@@ -467,14 +467,11 @@ impl Dispatcher {
         }
     }
 
-    /// [`resolve`](Self::resolve), then, for [`Resolution::Run`], runs the
-    /// invocation on `editor` and `set` with [`CommandRegistry::run`], so
-    /// the command gets the invocation's count (T-108). Returns the
-    /// resolution, or the command's error.
-    ///
-    /// The command runs with a fresh [`Session`], so registers, `.` and
-    /// the requests a command makes don't outlive the call (T-109).
-    /// `helm-ui` uses [`dispatch_in`](Self::dispatch_in).
+    /// [`dispatch_in`](Self::dispatch_in) with a fresh [`Session`], so the
+    /// command gets the invocation's count (T-108) and registers, `.` and
+    /// the requests a command makes don't outlive the call (T-109). Returns
+    /// the resolution, or the command's error. `helm-ui` uses
+    /// [`dispatch_in`](Self::dispatch_in).
     ///
     /// Before running the command, it gives the editor the active keymap's
     /// [`Keymap::undo_grouping`] with
@@ -490,12 +487,8 @@ impl Dispatcher {
         editor: &mut Editor,
         set: &mut BufferSet,
     ) -> Result<Resolution, CommandError> {
-        let resolution = self.resolve(state, event, contexts);
-        if let Resolution::Run(invocation) = &resolution {
-            editor.set_undo_grouping(self.keymap.undo_grouping());
-            self.registry.run(invocation, editor, set)?;
-        }
-        Ok(resolution)
+        self.dispatch_in(state, event, contexts, editor, set, &mut Session::new())
+            .map(|(resolution, _)| resolution)
     }
 
     /// [`resolve`](Self::resolve), then, for [`Resolution::Run`], runs the
