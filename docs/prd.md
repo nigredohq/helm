@@ -91,8 +91,8 @@ The numbers are targets from the research, not measurements of anything yet. Pha
 | --- | --- | --- | --- |
 | NF-1 | Keypress to pixel, editor's share | under 5 ms average | Instrumented input-to-present timing in a scripted typing run |
 | NF-2 | Frame time scrolling a 10k-line file | p99 under 8.33 ms (120 Hz) | Frame timings from the in-app profiler |
-| NF-3 | Cold start to first frame, empty window | under 200 ms | `hyperfine` with an exit-after-first-frame flag |
-| NF-4 | Memory, one file open, no servers | under 100 MB | `footprint` on macOS, `/proc` on Linux CI |
+| NF-3 | Cold start to first frame, empty window | under 200 ms | `bench/compare/winwatch.swift`, launch to first window, with an exit-after-first-frame flag |
+| NF-4 | Memory, one file open, no servers | under 100 MB | `phys_footprint` of the process tree, read by `bench/compare/winwatch.swift` on macOS; `/proc` on Linux CI |
 | NF-5 | Open a 100 MB file and jump to the end | under 1 s, UI never blocks | Scripted run |
 | NF-6 | Typing while a 10 MB file re-parses | NF-1 still holds | Scripted run during re-parse |
 | NF-7 | Rope edits and offset lookups | no regression over 5% | `criterion` microbenchmarks |

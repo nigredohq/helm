@@ -2,7 +2,7 @@
 
 This directory measures Helm, VS Code and Zed (and RSCode, if it is installed) on one Mac, the same way for all three, and writes the numbers to a JSON file in [results/](results/). The top-level README's comparison table comes from that file.
 
-Helm has no window yet. Until T-201 to T-203 land, Helm's column reads "not built yet", and the README keeps a note in place of the table.
+Helm has no window yet. Until T-201 and T-207 land, Helm's column reads "not built yet", and the README keeps a note in place of the table.
 
 ## Running it
 
