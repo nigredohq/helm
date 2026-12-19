@@ -30,7 +30,7 @@ Only `helm-ui` may use GPUI or know that a window exists. Nothing below `helm-ui
 1. Start from the task file in `tasks/` (format in [tasks/TEMPLATE.md](tasks/TEMPLATE.md)). It is the whole brief.
 2. Touch only the crates the task file names.
 3. Don't change the task's acceptance tests or any perf budget threshold. If one looks wrong, say so in the PR description.
-4. Open a draft PR using [the PR template](.github/pull_request_template.md). Mark it ready only when CI is green.
+4. Open a draft PR using [the PR template](.github/pull_request_template.md). Mark it ready only when CI is green. A task that changes no crate below `helm-ui` is one PR whose first commit is the spec ([ADR 0025](docs/adr/0025-smaller-council-and-one-pr-for-ui-tasks.md)).
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # 0012. A council of three agents reviews each spec and implementation PR
 
-- Status: Accepted. Seat changed by [0019](0019-grok-takes-cursors-council-seat.md).
+- Status: Superseded by [0025](0025-smaller-council-and-one-pr-for-ui-tasks.md). Seat changed by [0019](0019-grok-takes-cursors-council-seat.md).
 - Date: 2026-11-09
 - Decided by: Khakha
 

@@ -86,8 +86,8 @@ Every change starts as a task spec you approve and ends as a PR that passes CI a
 
 **The loop for one task.**
 
-1. An agent drafts the spec: the task file, the interface with `todo!()` bodies, and the tests, each marked `#[ignore]`. You approve or edit them, and they merge on their own.
-2. An agent branches from that commit in a clean checkout. Without a written grant, the only change it makes to the spec's test files is deleting the `#[ignore]` lines.
+1. An agent drafts the spec: the task file, the interface with `todo!()` bodies, and the tests, each marked `#[ignore]`. You approve or edit them, and they merge on their own. A task that changes no crate below `helm-ui` puts the spec in the first commit of one draft PR instead, and you approve that commit ([ADR 0025](adr/0025-smaller-council-and-one-pr-for-ui-tasks.md)).
+2. An agent branches from the spec commit in a clean checkout. Without a written grant, the only change it makes to the spec's test files is deleting the `#[ignore]` lines.
 3. The agent opens a PR. CI runs `cargo fmt --check`, `clippy` with warnings as errors, the tests, the perf benchmarks against the PR's base commit, and `cargo-deny` for licenses.
 4. CI also fails the PR if it changes the spec's test files or a budget threshold. Without this check, an agent can pass by weakening the grader.
 5. You review interfaces, `unsafe`, threading and anything the spec calls out. Then merge.
@@ -96,7 +96,7 @@ A follow-up task, such as fixes for review findings or your answers to a merged 
 
 **Written grants.** The `approved-protected` label lets a PR past the protected-paths check, but it grants nothing by itself. An edit to a protected file that the task file doesn't already allow, such as an existing test, an existing benchmark or another task's file, needs your written grant. The PR description quotes each grant word for word, and the change goes in its own commit where the grant asks for that. If a grant would need an assertion to change that it doesn't name, the agent stops and asks.
 
-**Council review.** A spec PR or an implementation PR gets a council: three delegates, one each in Claude Code, Codex and Grok, each review the head and give an overall score, a performance score and a verdict, SATISFIED or NOT SATISFIED. Scores are not averaged to override an objection. The agent fixes each finding, keeps it with a reason, or holds it for you, and the next round reviews the new head. An implementation PR goes round until all three are satisfied. A spec PR gets at most one round, and you decide the rest when you review the spec. If a PR merges before its round finishes, its open findings become a follow-up task. PRs that only update the README or refresh the baseline file get no council.
+**Council review.** A spec PR gets no council; you review it. An implementation PR that changes `helm-text`, threading or worker code, `unsafe`, or the public interface of a crate below `helm-ui` gets three delegates, one each in Claude Code, Codex and Grok. Every other implementation PR gets one delegate from any seat. Each delegate gives an overall score, a performance score and a verdict, SATISFIED or NOT SATISFIED, and scores are not averaged to override an objection. The agent fixes each finding, keeps it with a reason, or holds it for you, and the next round reviews the new head. After two rounds, open findings go to you. If a PR merges before its round finishes, its open findings become a follow-up task. PRs that only update docs get no council ([ADR 0025](adr/0025-smaller-council-and-one-pr-for-ui-tasks.md)).
 
 **Speed.** `crates/helm-bench/budgets.toml` is the only speed gate: CI fails a PR if a benchmark gets more than its budget, 5% by default, slower than the PR's base commit. Each benchmark's base and head run alternately for three rounds on one runner, and `bench-compare` compares the fastest of each side's three medians. A speed target in a task file, such as a criterion mean under 500 µs, is a review aid. It isn't gated. The PR reports its CI criterion means from the bench job's artifact against the target, and you decide what a miss means.
 
@@ -146,9 +146,7 @@ T-001 to T-004 have no product behavior to test, so their acceptance is that CI 
 
 ## Phase 2 tasks
 
-Khakha ruled on 8 December 2026 that Phase 1's gate passed. T-201 and T-202 still wait for a go-ahead for Phase 2.
-
-This section is the task list. Each task gets its own spec PR before implementation starts. That PR adds the interface stubs, with `todo!()` bodies, and the acceptance tests, each marked `#[ignore]`. The task-list PR adds no tests and no `todo!()` stubs.
+This section is the task list. Each task's spec comes before its implementation: in its own spec PR, or for a task that changes no crate below `helm-ui`, in the first commit of the task's one PR (ADR 0025). That PR adds the interface stubs, with `todo!()` bodies, and the acceptance tests, each marked `#[ignore]`. The task-list PR adds no tests and no `todo!()` stubs.
 
 T-201 finds out whether GPUI's test support runs on CI. T-204 to T-211 rest nine acceptance files on that support. If T-201 finds it cannot run on CI, those tasks stop and Khakha decides the fallback.
 

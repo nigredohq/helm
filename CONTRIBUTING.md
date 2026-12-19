@@ -19,7 +19,7 @@ flowchart TB
     plan --> go{"Khakha's go-ahead"}
     go --> impl["Implementation PR, draft:<br/>fills the stubs, deletes the #[ignore] lines"]
     impl --> ci["CI: fmt, clippy, tests on macOS and Linux,<br/>cargo-deny, protected paths, speed gate"]
-    ci --> council["Council review by three agents"]
+    ci --> council["Council review: three agents for core changes,<br/>one otherwise, at most two rounds"]
     council --> review{"Khakha reviews<br/>the diff and merges"}
     impl -. "spec unclear" .-> ask["Stop and ask Khakha,<br/>with options and a recommendation"]
     ask -. "answer, recorded as an ADR" .-> impl
