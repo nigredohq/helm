@@ -9,7 +9,6 @@ use helm_ui::test_support::{frames_drawn, open_window};
 use helm_ui::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 #[gpui::test]
-#[ignore = "T-201: not implemented yet"]
 fn opening_the_window_creates_one_window(cx: &mut TestAppContext) {
     assert!(
         cx.windows().is_empty(),
@@ -21,7 +20,6 @@ fn opening_the_window_creates_one_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-201: not implemented yet"]
 fn opening_the_window_draws_one_frame(cx: &mut TestAppContext) {
     let window = cx.update(|cx| open_window(cx, RunOptions::default()));
     cx.run_until_parked();
@@ -35,7 +33,6 @@ fn opening_the_window_draws_one_frame(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-201: not implemented yet"]
 fn the_window_has_the_title_and_default_size(cx: &mut TestAppContext) {
     let window = cx.update(|cx| open_window(cx, RunOptions::default()));
     cx.run_until_parked();

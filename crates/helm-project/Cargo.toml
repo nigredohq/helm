@@ -16,3 +16,12 @@ proptest = "=1.12.0"
 # Temporary directories for T-202's file tests. Already in Cargo.lock
 # through proptest.
 tempfile = "=3.27.0"
+# The project benchmarks live here, not in helm-bench: as a helm-bench
+# dev-dependency, helm-project moved code in the other benchmark binaries
+# and slowed encoding/decode_encode_bom_10mb by 21 to 26% on CI (PR #73).
+# Plots off, as in helm-bench.
+criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "project"
+harness = false

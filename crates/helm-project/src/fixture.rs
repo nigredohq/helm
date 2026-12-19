@@ -16,5 +16,13 @@ pub const LINES_10K: usize = 10_000;
 /// 😀, so the text has 100 of each and every other line is ASCII. The text
 /// is the same on every call and every platform.
 pub fn lines_10k() -> String {
-    todo!("T-202: the 10k-line fixture")
+    let mut text = String::with_capacity(51 * LINES_10K);
+    for line in 0..LINES_10K {
+        text.push_str(match line % 100 {
+            98 => "    let label = \"中文\"; // two Chinese characters\n",
+            99 => "    let emoji = '😀'; // a four-byte character\n",
+            _ => "    let total = items.iter().sum::<usize>() + one;\n",
+        });
+    }
+    text
 }
