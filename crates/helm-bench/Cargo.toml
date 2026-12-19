@@ -7,6 +7,9 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[lints]
+workspace = true
+
 [lib]
 # The library holds the bench-compare logic, not benchmarks. Without this,
 # `cargo bench` would hand criterion's flags to the library's libtest harness,

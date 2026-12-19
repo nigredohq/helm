@@ -8,3 +8,8 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/shubhook/helm"
 rust-version = "1.99.0"
+
+# No crate may use unsafe today (docs/unsafe.md). A crate that Khakha adds to
+# that list replaces `workspace = true` in its own [lints] table.
+[workspace.lints.rust]
+unsafe_code = "forbid"
