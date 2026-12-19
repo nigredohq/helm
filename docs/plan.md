@@ -125,8 +125,6 @@ A follow-up task, such as fixes for review findings or your answers to a merged 
 
 **Regressions.** A benchmark that fails its budget isn't called noise until a controlled comparison says so: base and head built from the same benchmark file and run alternately on one machine, their instructions counted, or their compiled code compared function by function. The PR reports what that comparison found and fixes the cause it finds.
 
-**Main's baseline.** `crates/helm-bench/baselines/main.toml` holds the benchmark numbers of one main commit, copied from that commit's `bench-record` artifact, which GitHub deletes after 90 days. `crates/helm-bench/baselines/refresh.sh <full sha>` rebuilds the file from a newer main commit's artifact. No check reads the file, and no PR is compared with it.
-
 **Shared instructions.** One `AGENTS.md` at the repo root holds the conventions, the crate map and the commands to run tests and benchmarks. `CLAUDE.md` points to it. Every agent reads the same file, so switching agents between tasks needs no extra setup.
 
 **In T3 Code.** You orchestrate the agents with [T3 Code](https://github.com/pingdotgg/t3code), which drives Claude Code, Codex, Grok and other agent CLIs, gives every thread its own branch, and opens the PR from a button. The loop maps onto it like this:
