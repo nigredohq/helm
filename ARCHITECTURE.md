@@ -157,8 +157,8 @@ flowchart TB
     pr["Pull request"] --> test["test on ubuntu-latest and macos-latest:<br/>fmt, clippy -D warnings, cargo test"]
     pr --> deny["cargo-deny:<br/>licenses, advisories, bans, sources"]
     pr --> paths["protected-paths:<br/>rules from main's .github/protected-paths.txt"]
-    pr --> plan["bench-plan:<br/>list bench targets, split into shards"]
-    plan --> shard["bench-shard, up to 8 in parallel:<br/>base and head alternate for 3 rounds on one runner"]
+    pr --> plan["bench-plan:<br/>check there is something to benchmark"]
+    plan --> shard["bench-shard, 8 in parallel, every 8th benchmark id each:<br/>base and head alternate for 3 rounds on one runner"]
     shard --> compare["bench: bench-compare checks the fastest of<br/>3 medians against budgets.toml, 5% by default"]
     paths -- "fails unless Khakha adds<br/>approved-protected" --> label{{"label"}}
 ```
