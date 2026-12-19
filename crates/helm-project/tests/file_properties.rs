@@ -66,7 +66,6 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn load_then_save_keeps_every_byte(bytes in utf8_bytes()) {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("file.txt");
@@ -79,7 +78,6 @@ proptest! {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn a_save_leaves_only_its_target(
         others in others(),
         target_exists in any::<bool>(),

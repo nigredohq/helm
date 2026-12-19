@@ -41,43 +41,36 @@ fn assert_round_trip_both(text: &str) {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn empty_file() {
     assert_round_trip_both("");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn bom_only() {
     assert_round_trip(BOM, "", true);
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn lf() {
     assert_round_trip_both("fn main() {\n    let x = 1;\n}\n");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn crlf() {
     assert_round_trip_both("fn main() {\r\n    let x = 1;\r\n}\r\n");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn lone_cr() {
     assert_round_trip_both("fn main() {\r    let x = 1;\r}\r");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn mixed_endings() {
     assert_round_trip_both("a\nb\r\nc\rd\n\r\n\r\re");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn no_final_newline() {
     assert_round_trip_both("one\ntwo");
     assert_round_trip_both("one\r\ntwo");
@@ -86,13 +79,11 @@ fn no_final_newline() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn non_ascii_text() {
     assert_round_trip_both("café\n中文\r\n😀 done\rmixed é 中 😀");
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn a_second_bom_stays_in_the_text() {
     // Only the first BOM is the file's. A second one is U+FEFF in the text.
     let bytes = [BOM, BOM, b"x\n"].concat();
@@ -118,7 +109,6 @@ fn assert_edit_saved(before: &[u8], newline: LineEnding, after: &[u8]) {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn an_edit_with_the_files_newline_is_saved_in_its_style() {
     assert_edit_saved(b"a\nb\n", LineEnding::Lf, b"a\nb\nadded\n");
     assert_edit_saved(b"a\r\nb\r\n", LineEnding::Crlf, b"a\r\nb\r\nadded\r\n");
@@ -145,7 +135,6 @@ fn assert_created(dir: &Path, name: &str, text: &str, format: FileFormat, expect
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn a_save_to_a_new_path_creates_it() {
     let dir = tempfile::tempdir().expect("temp dir");
     assert_created(
@@ -169,7 +158,6 @@ fn a_save_to_a_new_path_creates_it() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn a_save_replaces_a_longer_file() {
     // The new contents replace the old ones in full, with no tail left over.
     let dir = tempfile::tempdir().expect("temp dir");

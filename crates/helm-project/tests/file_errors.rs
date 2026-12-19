@@ -42,7 +42,6 @@ fn assert_decode_error(bytes: &[u8], expected: DecodeError) {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn load_a_missing_path() {
     let dir = tempfile::tempdir().expect("temp dir");
     let result = file::load(&dir.path().join("missing.txt"));
@@ -50,7 +49,6 @@ fn load_a_missing_path() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn load_a_directory() {
     let dir = tempfile::tempdir().expect("temp dir");
     let result = file::load(dir.path());
@@ -61,7 +59,6 @@ fn load_a_directory() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn load_utf16_with_a_bom() {
     assert_decode_error(
         b"\xFF\xFEa\0b\0",
@@ -80,7 +77,6 @@ fn load_utf16_with_a_bom() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn load_utf16_without_a_bom() {
     assert_decode_error(
         b"h\0i\0\n\0",
@@ -99,7 +95,6 @@ fn load_utf16_without_a_bom() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn load_invalid_utf8() {
     assert_decode_error(b"ok \xFF bad", DecodeError::InvalidUtf8 { offset: 3 });
     // The offset counts the BOM.
@@ -110,7 +105,6 @@ fn load_invalid_utf8() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn save_into_a_missing_directory() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("missing").join("file.txt");
@@ -120,7 +114,6 @@ fn save_into_a_missing_directory() {
 }
 
 #[test]
-#[ignore = "T-202: not implemented yet"]
 fn save_to_a_directory() {
     let dir = tempfile::tempdir().expect("temp dir");
     let target = dir.path().join("sub");
@@ -158,7 +151,6 @@ mod unix {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn a_failed_save_leaves_the_original_and_no_temp_file() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("file.txt");
@@ -203,7 +195,6 @@ mod unix {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn load_an_unreadable_file() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("file.txt");
@@ -224,7 +215,6 @@ mod unix {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn a_save_keeps_the_permission_bits() {
         let dir = tempfile::tempdir().expect("temp dir");
         for bits in [0o600, 0o640, 0o755, 0o700] {
@@ -238,7 +228,6 @@ mod unix {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn a_save_through_a_symlink_writes_the_target_and_keeps_the_link() {
         let dir = tempfile::tempdir().expect("temp dir");
         let target = dir.path().join("target.txt");
@@ -271,7 +260,6 @@ mod unix {
     }
 
     #[test]
-    #[ignore = "T-202: not implemented yet"]
     fn a_save_through_a_symlink_to_another_directory() {
         // The temp file goes next to the target, not next to the link.
         let link_dir = tempfile::tempdir().expect("link dir");
