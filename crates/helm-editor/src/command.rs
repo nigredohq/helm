@@ -252,21 +252,8 @@ impl CommandRegistry {
         editor: &mut Editor,
         set: &mut BufferSet,
     ) -> Result<(), CommandError> {
-        let command =
-            self.get(invocation.command.as_str())
-                .ok_or_else(|| CommandError::UnknownCommand {
-                    id: invocation.command.clone(),
-                })?;
-        let mut session = Session::new();
-        let mut requests = Vec::new();
-        (command.run)(CommandContext {
-            editor,
-            set,
-            args: &invocation.args,
-            registry: self,
-            session: &mut session,
-            requests: &mut requests,
-        })
+        self.run_in(invocation, editor, set, &mut Session::new())
+            .map(drop)
     }
 
     /// Runs `invocation`'s command on `editor`, `set` and `session`, and
