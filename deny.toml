@@ -3,6 +3,9 @@
 
 [graph]
 all-features = true
+# Helm ships on macOS and ports to Linux next, so only those targets'
+# dependencies are checked. gpui's Windows-only crates are left out.
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"]
 
 [advisories]
 version = 2
@@ -35,15 +38,10 @@ exceptions = [
     { crate = "option-ext", allow = ["MPL-2.0"] },
     # Via naga.
     { crate = "hexf-parse", allow = ["CC0-1.0"] },
-    # Khakha granted these three on 14 December 2026 (T-201, NF-12). None is
-    # in the macOS build. cargo-deny checks gpui's Windows and Linux
-    # dependencies too, because this file names no [graph] targets.
-    # gpui's Windows font code, via zed-font-kit.
-    { crate = "dwrote", allow = ["MPL-2.0"] },
-    # Via rav1e, ravif and image.
-    { crate = "libfuzzer-sys", allow = ["NCSA"] },
-    # Via const-random-macro, const-random, ahash and zed-xim (gpui's x11
-    # feature, which its test-support feature turns on).
+    # Khakha granted this on 14 December 2026 (T-201, NF-12). Via
+    # const-random-macro, const-random, ahash and zed-xim. gpui needs zed-xim
+    # only on Linux and helm-ui needs gpui only on macOS, but cargo-deny keeps
+    # an edge that any listed target needs, so the crate stays in its graph.
     { crate = "tiny-keccak", allow = ["CC0-1.0"] },
 ]
 
