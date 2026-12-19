@@ -42,7 +42,6 @@ fn version_prints_the_version_and_exits_0() {
 }
 
 #[test]
-#[ignore = "T-201: not implemented yet"]
 fn an_unknown_flag_exits_2_with_a_usage_line() {
     let output = run_within(&["--no-such-flag"], Duration::from_secs(10));
     assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
@@ -57,7 +56,6 @@ fn an_unknown_flag_exits_2_with_a_usage_line() {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "T-201: not implemented yet"]
 fn exit_after_first_frame_exits_0_within_10_s() {
     let output = run_within(&["--exit-after-first-frame"], Duration::from_secs(10));
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
@@ -65,7 +63,6 @@ fn exit_after_first_frame_exits_0_within_10_s() {
 
 #[cfg(not(target_os = "macos"))]
 #[test]
-#[ignore = "T-201: not implemented yet"]
 fn exit_after_first_frame_has_no_window_off_macos() {
     let output = run_within(&["--exit-after-first-frame"], Duration::from_secs(10));
     let err = stderr(&output);

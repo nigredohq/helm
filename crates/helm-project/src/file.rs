@@ -38,8 +38,10 @@
 //! [`File::sync_all`]: std::fs::File::sync_all
 
 use std::fmt;
-use std::io;
-use std::path::Path;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use helm_text::{DecodeError, FileFormat};
 
@@ -96,6 +98,17 @@ impl std::error::Error for FileError {
     }
 }
 
+impl From<io::Error> for FileError {
+    fn from(error: io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::NotFound => Self::NotFound,
+            io::ErrorKind::IsADirectory => Self::IsDirectory,
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied,
+            _ => Self::Io(error),
+        }
+    }
+}
+
 /// Reads the file at `path` and decodes it with [`FileFormat::decode`].
 ///
 /// Reads the whole file in one [`std::fs::read`]. Blocks the calling
@@ -109,8 +122,12 @@ impl std::error::Error for FileError {
 /// [`FileError::Decode`] if its bytes aren't UTF-8, and [`FileError::Io`]
 /// for any other IO error.
 pub fn load(path: &Path) -> Result<Loaded, FileError> {
-    let _ = path;
-    todo!("T-202: load")
+    let bytes = fs::read(path)?;
+    let decoded = FileFormat::decode(&bytes).map_err(FileError::Decode)?;
+    Ok(Loaded {
+        text: decoded.text.to_owned(),
+        format: decoded.format,
+    })
 }
 
 /// Encodes `text` with `format` and writes it to `path` atomically, by a
@@ -128,6 +145,80 @@ pub fn load(path: &Path) -> Result<Loaded, FileError> {
 /// allow the write, and [`FileError::Io`] for any other IO error. Never
 /// [`FileError::Decode`].
 pub fn save(path: &Path, text: &str, format: FileFormat) -> Result<usize, FileError> {
-    let _ = (path, text, format);
-    todo!("T-202: save")
+    let (target, permissions) = save_target(path)?;
+    let bytes = format.encode(text);
+    let (temp, mut file) = create_temp(&target)?;
+
+    let result = (|| -> io::Result<()> {
+        file.write_all(&bytes)?;
+        if let Some(permissions) = permissions {
+            file.set_permissions(permissions)?;
+        }
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, target)
+    })();
+    if let Err(error) = result {
+        let _ = fs::remove_file(temp);
+        return Err(error.into());
+    }
+    Ok(bytes.len())
+}
+
+// Follow final symlinks even when the last link names a new file.
+fn save_target(path: &Path) -> Result<(PathBuf, Option<fs::Permissions>), FileError> {
+    let mut target = path.to_owned();
+    for _ in 0..=40 {
+        let metadata = match fs::symlink_metadata(&target) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok((target, None)),
+            Err(error) => return Err(error.into()),
+        };
+        if metadata.is_symlink() {
+            let link = fs::read_link(&target)?;
+            target = target.with_file_name(link);
+            continue;
+        }
+        if metadata.is_dir() {
+            return Err(FileError::IsDirectory);
+        }
+        if !metadata.is_file() {
+            return Err(
+                io::Error::new(io::ErrorKind::InvalidInput, "expected a regular file").into(),
+            );
+        }
+        // Check write access without truncating or changing the original.
+        OpenOptions::new().write(true).open(&target)?;
+        return Ok((target, Some(metadata.permissions())));
+    }
+    Err(io::Error::other("too many symbolic links").into())
+}
+
+fn create_temp(target: &Path) -> io::Result<(PathBuf, fs::File)> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    loop {
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!(".helm-{}-{id}", std::process::id());
+        // The requested target may itself have a generated name.
+        if target.file_name().is_some_and(|target| {
+            target
+                .as_encoded_bytes()
+                .eq_ignore_ascii_case(name.as_bytes())
+        }) {
+            continue;
+        }
+        let temp = target.with_file_name(name);
+        match options.open(&temp) {
+            Ok(file) => return Ok((temp, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # T-201: Pin `gpui`, open an empty window, and add `--exit-after-first-frame`
 
-After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Khakha ruled on 8 December 2026 that the gate passed. The go-ahead hasn't happened yet. T-109's implementation is merged (PR #42), with Khakha's grants on its questions 1 and 2: the `CommandArgs::register` field, and option (a), keeping `vim::keymap()` and `CommandRegistry::with_vim_commands()` as the full keymap and registry.
+After: Khakha's ruling that Phase 1's gate passed, and a go-ahead for Phase 2. Khakha ruled on 8 December 2026 that the gate passed. On 17 December 2026, Khakha gave Phase 2 the go-ahead and confirmed GPUI as the UI toolkit. T-109's implementation is merged (PR #42), with Khakha's grants on its questions 1 and 2: the `CommandArgs::register` field, and option (a), keeping `vim::keymap()` and `CommandRegistry::with_vim_commands()` as the full keymap and registry.
 
 ## Goal
 

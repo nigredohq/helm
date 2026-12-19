@@ -76,6 +76,8 @@ jobs:
         shell: bash
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      # Packages whose bench targets the check runs. Must match bench-shard.
+      BENCH_PACKAGES: '["helm-bench", "helm-project"]'
       # Upper bound on parallel bench-shard jobs. Targets are dealt out
       # round-robin, so a shard holds at most ceil(targets / MAX_SHARDS).
       MAX_SHARDS: 8
@@ -98,20 +100,21 @@ jobs:
           rustup toolchain install
           (cd "$RUNNER_TEMP/base" && rustup toolchain install)
 
-      # Lists helm-bench's bench targets on each side. A side with none, or
-      # with no helm-bench at all, is skipped, and when head has none there
-      # is nothing to compare. bench-compare treats an empty head as an
-      # error, so it must not run then.
+      # Lists the bench targets of BENCH_PACKAGES on each side. A side with
+      # none is skipped, and when head has none there is nothing to compare.
+      # bench-compare treats an empty head as an error, so it must not run
+      # then.
       - name: Plan shards
         id: plan
         run: |
+          # One "package target" line per bench target.
           list_benches() {
             cargo metadata --no-deps --format-version 1 --locked |
-              jq -r '.packages[] | select(.name == "helm-bench") | .targets[]
-                     | select(.kind | index("bench")) | .name'
+              jq -r --argjson pkgs "$BENCH_PACKAGES" '.packages[] | select(.name | IN($pkgs[]))
+                     | .name as $p | .targets[] | select(.kind | index("bench")) | "\($p) \(.name)"'
           }
-          head_benches=$(list_benches)
-          base_benches=$(cd "$RUNNER_TEMP/base" && list_benches)
+          head_benches=$(list_benches | cut -d' ' -f2)
+          base_benches=$(cd "$RUNNER_TEMP/base" && list_benches | cut -d' ' -f2)
 
           if [ -z "$head_benches" ]; then
             msg="The head commit has no benchmarks, so there is nothing to compare."
@@ -158,6 +161,8 @@ jobs:
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       TARGETS: ${{ matrix.shard.targets }}
+      # Must match bench-plan.
+      BENCH_PACKAGES: '["helm-bench", "helm-project"]'
       # Criterion flags for every run. 10 s of measurement keeps the 100
       # samples from being cut short on a slow runner.
       BENCH_FLAGS: --warm-up-time 3 --measurement-time 10
@@ -185,45 +190,46 @@ jobs:
       # A target that exists on only one side runs on that side only.
       - name: Build benchmarks
         run: |
+          # One "package target" line per bench target.
           list_benches() {
             cargo metadata --no-deps --format-version 1 --locked |
-              jq -r '.packages[] | select(.name == "helm-bench") | .targets[]
-                     | select(.kind | index("bench")) | .name'
+              jq -r --argjson pkgs "$BENCH_PACKAGES" '.packages[] | select(.name | IN($pkgs[]))
+                     | .name as $p | .targets[] | select(.kind | index("bench")) | "\($p) \(.name)"'
           }
           head_benches=$(list_benches)
           base_benches=$(cd "$RUNNER_TEMP/base" && list_benches)
 
-          head_args=""
-          base_args=""
-          for t in $TARGETS; do
-            if grep -qx "$t" <<< "$head_benches"; then head_args+=" --bench $t"; fi
-            if grep -qx "$t" <<< "$base_benches"; then base_args+=" --bench $t"; fi
-          done
-          echo "HEAD_ARGS=$head_args" >> "$GITHUB_ENV"
-          echo "BASE_ARGS=$base_args" >> "$GITHUB_ENV"
+          # One line of cargo arguments per package with targets in this
+          # shard, such as "-p helm-bench --bench text --bench cursor".
+          shard_args() {
+            for t in $TARGETS; do awk -v t="$t" '$2 == t' <<< "$1"; done |
+              awk '{a[$1] = a[$1] " --bench " $2} END {for (p in a) print "-p " p a[p]}'
+          }
+          shard_args "$head_benches" > "$RUNNER_TEMP/head-args"
+          shard_args "$base_benches" > "$RUNNER_TEMP/base-args"
 
-          if [ -n "$head_args" ]; then
-            cargo bench -p helm-bench --locked $head_args --no-run
-          fi
-          if [ -n "$base_args" ]; then
-            (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked $base_args --no-run)
-          fi
+          while read -r args; do
+            cargo bench --locked $args --no-run
+          done < "$RUNNER_TEMP/head-args"
+          while read -r args; do
+            (cd "$RUNNER_TEMP/base" && cargo bench --locked $args --no-run)
+          done < "$RUNNER_TEMP/base-args"
 
       # Alternating base and head spreads any slowdown of the runner over
       # both sides instead of landing on one.
       - name: Run benchmarks
         run: |
           for round in $(seq "$ROUNDS"); do
-            if [ -n "$BASE_ARGS" ]; then
-              echo "::group::base, round $round"
-              (cd "$RUNNER_TEMP/base" && cargo bench -p helm-bench --locked $BASE_ARGS -- $BENCH_FLAGS --save-baseline "base-$round")
+            while read -r args; do
+              echo "::group::base, round $round, $args"
+              (cd "$RUNNER_TEMP/base" && cargo bench --locked $args -- $BENCH_FLAGS --save-baseline "base-$round")
               echo "::endgroup::"
-            fi
-            if [ -n "$HEAD_ARGS" ]; then
-              echo "::group::head, round $round"
-              cargo bench -p helm-bench --locked $HEAD_ARGS -- $BENCH_FLAGS --save-baseline "head-$round"
+            done < "$RUNNER_TEMP/base-args"
+            while read -r args; do
+              echo "::group::head, round $round, $args"
+              cargo bench --locked $args -- $BENCH_FLAGS --save-baseline "head-$round"
               echo "::endgroup::"
-            fi
+            done < "$RUNNER_TEMP/head-args"
           done
 
       - uses: actions/upload-artifact@v7.0.2
@@ -400,7 +406,9 @@ jobs:
       - name: Run benchmarks
         run: |
           export CRITERION_HOME="$RUNNER_TEMP/criterion"
-          cargo bench -p helm-bench --locked -- $BENCH_FLAGS --save-baseline main
+          # --bench '*' runs only bench targets, not helm-project's lib tests,
+          # whose harness rejects criterion's flags.
+          cargo bench -p helm-bench -p helm-project --locked --bench '*' -- $BENCH_FLAGS --save-baseline main
 
       - uses: actions/upload-artifact@v7.0.2
         with:
