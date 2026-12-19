@@ -49,7 +49,7 @@ Some of main's numbers, as criterion medians per iteration from CI's `bench-reco
 | `typing/type_10_chars_undo_1000_cursors_10mb` | Type 10 chars at 1,000 cursors, then undo | 11.2 ms |
 | `vim/dd_undo_1000_cursors_10mb` | Vim `dd` at 1,000 cursors, then undo | 2.8 ms |
 
-Main's numbers for all 32 benchmarks are in the `bench-record` artifact of each main commit, kept for 90 days. The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, need a window. They get their first measurements in Phase 2: T-203 adds a macOS CI job for startup and memory, and T-213 measures keypress to pixel and frame time.
+Main's numbers for every benchmark are in the `bench-record` artifact of each main commit, kept for 90 days. The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, get their first measurements in Phase 2.
 
 ## Performance vs VS Code and Zed
 

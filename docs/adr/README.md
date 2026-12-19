@@ -20,7 +20,7 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0007](0007-agents-only-over-acp.md) | Agents connect only over ACP, each in its own process | 2026-10-13 | Accepted |
 | [0008](0008-public-repo-from-the-start.md) | The repository is public from the start | 2026-10-13 | Accepted |
 | [0009](0009-v1-scope-and-non-goals.md) | v1 scope and non-goals | 2026-10-13 | Accepted |
-| [0010](0010-benchmarks-compare-base-and-head.md) | Benchmarks run in CI and compare each PR's base and head on one runner | 2026-10-13 | Accepted, `main.toml` part superseded by 0023 |
+| [0010](0010-benchmarks-compare-base-and-head.md) | Benchmarks run in CI and compare each PR's base and head on one runner | 2026-10-13 | Accepted |
 | [0011](0011-spec-pr-then-implementation-pr.md) | Every task is a spec PR, then an implementation PR, behind protected paths | 2026-10-13 | Accepted |
 | [0012](0012-council-review.md) | A council of three agents reviews each spec and implementation PR | 2026-11-09 | Accepted |
 | [0013](0013-task-speed-targets-are-review-aids.md) | A task's speed target is a review aid, not a gate | 2026-11-09 | Accepted |
@@ -33,7 +33,6 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0020](0020-spec-first-working-model.md) | Khakha writes the specs; agents implement | 2026-12-07 | Accepted |
 | [0021](0021-gpui-license-exceptions-by-name.md) | gpui's non-permissive dependencies are allowed by name in deny.toml | 2026-12-14 | Accepted |
 | [0022](0022-speed-memory-and-safety-rules.md) | Speed, memory and safety rules for agents | 2026-12-14 | Accepted |
-| [0023](0023-skip-checks-without-code-and-drop-the-baseline-file.md) | PRs without code skip the Rust checks, and main's baseline file goes | 2026-12-17 | Accepted |
 
 ## Template
 
