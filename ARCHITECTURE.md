@@ -8,7 +8,7 @@ Only `helm-ui` knows that a window exists. No crate below it depends on GPUI, an
 
 ## Crate layers
 
-Each layer depends only on the layers below it. Green crates have code on main. The `helm` binary is a stub that prints its version. Grey crates are empty until their phase.
+Each layer depends only on the layers below it. Green crates have code on main. Grey crates are empty until their phase.
 
 ```mermaid
 flowchart TB
@@ -38,25 +38,23 @@ flowchart TB
     bench -.-> text
 
     classDef built fill:#d3f0d8,stroke:#2f7d3a,color:#0b2e12
-    classDef stub fill:#fff3c4,stroke:#a77d00,color:#3d2e00
     classDef planned fill:#eeeeee,stroke:#888888,color:#333333,stroke-dasharray: 4 3
-    class text,editor,bench built
-    class helm stub
-    class ui,syntax,lsp,project,terminal,agent planned
+    class text,editor,bench,helm,ui,project built
+    class syntax,lsp,terminal,agent planned
 ```
 
-| Crate | Phase | State on main | Owns |
-| --- | --- | --- | --- |
-| `helm-text` | 1 | Built | `TextBuffer` trait, `Buffer` over ropey, `BufferSet`, `Transaction`, `Snapshot`, `FileFormat` |
-| `helm-editor` | 1 | Built | `Selections`, `Editor`, `CommandRegistry`, `Keymap`, `Dispatcher`, `Session`, the `vim` and `vscode` keymaps |
-| `helm-bench` | 0 | Built | 32 criterion benchmarks and `bench-compare` |
-| `helm` | 0 | Stub | `main.rs` prints the version |
-| `helm-ui` | 2 | Empty | Window, views, input, rendering |
-| `helm-syntax` | 3 | Empty | tree-sitter |
-| `helm-project` | 4 | Empty | File IO, watching, search, git |
-| `helm-lsp` | 5 | Empty | Language-server client |
-| `helm-terminal` | 6 | Empty | PTY and emulator |
-| `helm-agent` | 7 | Empty | ACP client |
+| Crate | Phase | Owns |
+| --- | --- | --- |
+| `helm-text` | 1 | `TextBuffer` trait, `Buffer` over ropey, `BufferSet`, `Transaction`, `Snapshot`, `FileFormat` |
+| `helm-editor` | 1 | `Selections`, `Editor`, `CommandRegistry`, `Keymap`, `Dispatcher`, `Session`, the `vim` and `vscode` keymaps |
+| `helm-bench` | 0 | criterion benchmarks and `bench-compare` |
+| `helm` | 0 | `main.rs`: startup flags, starts `helm-ui` |
+| `helm-ui` | 2 | Window, views, input, rendering |
+| `helm-syntax` | 3 | tree-sitter |
+| `helm-project` | 4 | File IO, watching, search, git |
+| `helm-lsp` | 5 | Language-server client |
+| `helm-terminal` | 6 | PTY and emulator |
+| `helm-agent` | 7 | ACP client |
 
 ## helm-text
 

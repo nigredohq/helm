@@ -13,19 +13,19 @@ Helm gets built in eight phases, from a headless text core up to an agent panel.
 
 All eleven decisions are made. An agent never changes one; propose a change in the PR description instead.
 
-| Decision | Choice | What it means |
+| Decision | Choice | Why, and what it means |
 | --- | --- | --- |
-| First OS | macOS first, Linux second | v1 ships on macOS. Tests for the headless crates run on macOS and Linux CI from Phase 0, so the Linux port after v1 only has to cover the window, fonts and input. |
-| UI toolkit | GPUI | The `gpui` crate is Apache-2.0 and published on crates.io, at version 0.2.2 on 13 October 2026 ([Cargo.toml](https://github.com/zed-industries/zed/blob/main/crates/gpui/Cargo.toml)). Helm depends on it without taking on Zed's GPL. Pin the version. |
-| License | MIT OR Apache-2.0 | The usual Rust dual license, so users may pick either. Agents copy no code from Zed's editor (GPL) or Helix (MPL-2.0), and `cargo-deny` blocks copyleft dependencies. |
-| Repo visibility | Public from the start | Nothing in v1 needs to stay private. |
-| Agent benchmarking | Not in v1 | A future add-on of your own design. The plan has no benchmark runs, run logs or held-out tasks. |
-| Screen reader support | Not in v1 | Listed in the non-goals. |
-| Editing model | Both | VS Code-style keys and Vim keys both ship in v1, switchable in settings. The keymap supports modes from Phase 1. |
-| Text buffer | ropey | Helix ships it. It sits behind Helm's own buffer trait, so a later swap touches one crate. |
-| Perf hardware | No dedicated machine in v1 | The speed budgets stay in CI, because a fast editor is the point of Helm. They run on hosted runners, and each PR is compared with its base commit on the same runner, since shared runners are too noisy for fixed millisecond limits or for comparing against earlier runs. |
-| v1 scope | As written in prd.md | Phase 7 and the non-goals below define v1. |
-| Agent integration | ACP only | Claude Code, Codex and Gemini CLI already speak it. |
+| First OS | macOS first, Linux second | [ADR 0003](adr/0003-macos-first-linux-second.md) |
+| UI toolkit | GPUI | [ADR 0002](adr/0002-gpui-only-in-helm-ui.md) |
+| License | MIT OR Apache-2.0 | [ADR 0004](adr/0004-dual-license-and-no-copied-editor-code.md) |
+| Repo visibility | Public from the start | [ADR 0008](adr/0008-public-repo-from-the-start.md) |
+| Agent benchmarking | Not in v1 | [ADR 0009](adr/0009-v1-scope-and-non-goals.md) |
+| Screen reader support | Not in v1 | [ADR 0009](adr/0009-v1-scope-and-non-goals.md) |
+| Editing model | Both | [ADR 0006](adr/0006-vscode-and-vim-keymaps.md) |
+| Text buffer | ropey | [ADR 0005](adr/0005-ropey-behind-a-helm-trait.md) |
+| Perf hardware | No dedicated machine in v1 | [ADR 0010](adr/0010-benchmarks-compare-base-and-head.md) |
+| v1 scope | As written in prd.md | [ADR 0009](adr/0009-v1-scope-and-non-goals.md) |
+| Agent integration | ACP only | [ADR 0007](adr/0007-agents-only-over-acp.md) |
 
 ## Goals and non-goals
 
@@ -47,30 +47,7 @@ Out of scope for v1:
 
 Helm is one Cargo workspace of small crates, and only `helm-ui` knows a window exists. That rule lets agents build and test most of the editor without a GPU, and it keeps GPUI swappable.
 
-Each layer depends only on the layers below it:
-
-```
-helm            the binary: startup, settings file, wiring the crates together
-  │
-helm-ui         GPUI views: editor, tabs and splits, file tree, finder,
-  │             terminal and agent panels
-  │
-- - - - - - - - no window below this line: everything below is tested headless - - - -
-  │
-helm-editor     cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)
-  │
-services, run on worker threads against buffer snapshots:
-  helm-syntax    tree-sitter: highlight, fold, indent, outline
-  helm-lsp       LSP client: lazy start, one server per root, idle shutdown
-  helm-project   files, watching, search, git, large files
-  helm-terminal  PTY and emulator, capped scrollback
-  helm-agent     ACP client, edit transactions
-  │
-helm-text       rope behind a Helm trait (ropey), transactions, undo, snapshots,
-                UTF-16 offsets
-```
-
-A tenth crate, `helm-bench`, holds the perf benchmarks and is not shipped.
+[ARCHITECTURE.md](../ARCHITECTURE.md) draws the layers. Each one depends only on the layers below it. A tenth crate, `helm-bench`, holds the perf benchmarks and is not shipped.
 
 Language servers and agents run as child processes. Workers send results back tagged with the buffer version they read, and the UI drops stale ones. Most tasks should touch one crate, which keeps each agent's context and each review small.
 
@@ -89,7 +66,7 @@ The phases build the editor from the bottom of the architecture up, so each one 
 | 6. Terminal and git | Integrated terminal, git gutter, status and diff view | You build, test and commit without leaving Helm |
 | 7. Agents | ACP client, agent panel, multi-file diff review, apply as one undoable transaction | v1: a week of daily use instead of VS Code |
 
-Status, 29 November 2026: Phase 1's code is complete, with every task listed under "First tasks" merged. Phase 1's gate passed on 8 December 2026.
+[ROADMAP.md](../ROADMAP.md) shows where each phase and task stands.
 
 Phase 1 stays headless on purpose: the rope and transaction code is where subtle bugs live, and it is easiest to test before rendering exists. Agent support comes last because it needs diffs, a terminal and diagnostics from the earlier phases. After v1, the likely next items are the Linux port, WASM plugins and a debugger.
 
@@ -164,8 +141,6 @@ These are the tasks for Phases 0 and 1 and their follow-ups, in order. T-006 rec
 | T-111 | Fix the open council findings on T-108 | helm-editor | ED-5, NF-1 | T-108 |
 | T-112 | Group VS Code typing into undo steps | helm-editor | ED-2, ED-4 | T-109 |
 | T-114 | Follow up Khakha's answers to PR #42's open questions | helm-editor | ED-5, NF-1 | T-109 |
-
-Every task in the table is done.
 
 T-001 to T-004 have no product behavior to test, so their acceptance is that CI runs and fails a deliberately broken PR. From T-005 on, every task starts with its tests.
 

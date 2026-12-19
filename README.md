@@ -9,30 +9,14 @@ Coding agents write Helm's code. The maintainer, Khakha, writes each task's spec
 
 ## Status
 
-Phase 1 of 8, the headless text core, is done. Khakha ruled on 8 December 2026 that its gate passed. Phase 2 adds the window and has started. There is no app to run yet. `cargo run -p helm` prints the version and exits. What exists is the editing engine that the window will drive, tested without a GPU:
+Phase 1, the headless text core, is done, and Phase 2 adds the window. On macOS, `cargo run -p helm` opens an empty window. It can't open a file yet. [ROADMAP.md](ROADMAP.md) is the one place that shows where each phase and task stands. Most of what exists today is the editing engine that the window will drive, tested without a GPU:
 
 - `helm-text`: a rope buffer behind Helm's own trait, with byte, char, line and UTF-16 offsets, transactions across several buffers, undo and redo, snapshots for worker threads, and line-ending and BOM preservation.
 - `helm-editor`: selections and multiple cursors, a command registry, a keymap engine with modes, VS Code bindings with VS Code's undo grouping, and Vim's normal, insert and visual modes with motions, operators, counts, text objects, registers, `.` repeat and `:w` `:q` `:e`.
 
-The two crates have 12,800 lines of source and 19,800 lines of tests. The tests include property tests, such as N cursors typing giving the same text as N single edits, and an oracle that checks random Vim motions against a plain-string model of Vim's rules. Agents measured those rules by running Vim 9.1, and the `vim` module docs list each place Helm still differs. CI runs the tests on macOS and Linux.
+The tests include property tests, such as N cursors typing giving the same text as N single edits, and an oracle that checks random Vim motions against a plain-string model of Vim's rules. Agents measured those rules by running Vim 9.1, and the `vim` module docs list each place Helm still differs. CI runs the tests on macOS and Linux.
 
-| Phase | Scope | State |
-| --- | --- | --- |
-| 0. Foundations | Workspace, CI, license checks, agent instructions, benchmark harness | Done |
-| 1. Headless core | Rope, transactions, undo, multi-cursor, commands, VS Code and Vim keymaps | Done, gate passed 8 December 2026 |
-| 2. Window and rendering | GPUI window, text shaping, scrolling, input and IME, open, edit and save one file | Started |
-| 3. Syntax | tree-sitter highlight, indent, fold and outline | |
-| 4. Project | File tree, fuzzy finder, project search, tabs, splits, large files | |
-| 5. Language servers | TS, gopls, rust-analyzer | |
-| 6. Terminal and git | Integrated terminal, git gutter, status and diff | |
-| 7. Agents | ACP client, agent panel, multi-file diff review, one-undo apply | v1 |
-
-Phase 2 is split into T-201 to T-213 ([tasks/](tasks/)). The spec PRs for the first two have merged. Each added its public interface with `todo!()` bodies and acceptance tests marked `#[ignore]`, and the implementations come next:
-
-- T-201 pins `gpui` 0.2.2 in `helm-ui` and stubs the app that opens an empty window and draws its first frame.
-- T-202 stubs loading and saving a file in `helm-project`, keeping its bytes, line endings and BOM exactly, and the 10,000-line test file that later tasks share.
-
-v1 is done when Khakha works in Helm for a week instead of VS Code. [ROADMAP.md](ROADMAP.md) shows what's in progress and what comes next. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
+v1 is done when Khakha works in Helm for a week instead of VS Code. The requirements are in [docs/prd.md](docs/prd.md), the plan in [docs/plan.md](docs/plan.md), and the research behind both in [docs/research.md](docs/research.md).
 
 ## Speed
 
@@ -77,31 +61,9 @@ Every agent reads the same [AGENTS.md](AGENTS.md). [CONTRIBUTING.md](CONTRIBUTIN
 
 ## Architecture
 
-One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams: how a keypress becomes text, the threads and processes, and how CI checks a PR.
+One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) draws the layers, how a keypress becomes text, the threads and processes, and how CI checks a PR.
 
-```mermaid
-flowchart TB
-    helm["helm: the binary. Startup, settings file, wiring the crates together"]
-    ui["helm-ui: GPUI views. Editor, tabs and splits, file tree, finder, terminal and agent panels"]
-    subgraph headless["No window below this line: everything below is tested headless"]
-        editor["helm-editor: cursors, multi-cursor, selections, commands, keymap (VS Code and Vim modes)"]
-        subgraph services["Services, run on worker threads against buffer snapshots"]
-            syntax["helm-syntax: tree-sitter. Highlight, fold, indent, outline"]
-            lsp["helm-lsp: LSP client. Lazy start, one server per root, idle shutdown"]
-            project["helm-project: files, watching, search, git, large files"]
-            terminal["helm-terminal: PTY and emulator, capped scrollback"]
-            agent["helm-agent: ACP client, edit transactions"]
-        end
-        text["helm-text: rope behind a Helm trait (ropey), transactions, undo, snapshots, UTF-16 offsets"]
-    end
-    helm --> ui
-    ui --> editor
-    ui --> services
-    editor --> text
-    services --> text
-```
 
-`helm-text` and `helm-editor` have code. `helm-ui` and `helm-project` have Phase 2's stubs and ignored acceptance tests. `helm-bench` holds the benchmarks and the `bench-compare` gate, and isn't shipped. The `helm` binary only prints its version, and `helm-syntax`, `helm-lsp`, `helm-terminal` and `helm-agent` are empty until their phase.
 
 Outside the crates, [tasks/](tasks/) holds the task specs, [docs/](docs/) the PRD, plan, research and decision records, and [bench/compare/](bench/compare/README.md) the comparison with VS Code and Zed.
 

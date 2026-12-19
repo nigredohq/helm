@@ -1,6 +1,6 @@
 # Roadmap
 
-Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file shows where things stand on 8 December 2026 and what comes next.
+Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file is the one place that says where things stand, as of 19 December 2026, and what comes next. README.md and docs/plan.md link here instead of keeping their own status.
 
 ## Phases
 
@@ -19,18 +19,18 @@ flowchart LR
     p0 --> p1 -- "gate passed 8 Dec 2026" --> p2 --> p3 --> p4 --> p5 --> p6 --> p7 --> v1
 
     classDef done fill:#d3f0d8,stroke:#2f7d3a,color:#0b2e12
-    classDef review fill:#fff3c4,stroke:#a77d00,color:#3d2e00
+    classDef doing fill:#fff3c4,stroke:#a77d00,color:#3d2e00
     classDef todo fill:#eeeeee,stroke:#888888,color:#333333,stroke-dasharray: 4 3
-    class p0 done
-    class p1 review
-    class p2,p3,p4,p5,p6,p7,v1 todo
+    class p0,p1 done
+    class p2 doing
+    class p3,p4,p5,p6,p7,v1 todo
 ```
 
 | Phase | Gate to pass | State |
 | --- | --- | --- |
 | 0. Foundations | CI runs tests, clippy and benches, and fails a deliberately bad PR | Done |
-| 1. Headless core | Property tests pass; rope microbenchmark baseline recorded | Code-complete. Khakha hasn't ruled on the gate. |
-| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | Task list proposed in PR #54 |
+| 1. Headless core | Property tests pass; rope microbenchmark baseline recorded | Done, gate passed 8 December 2026 |
+| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | In progress. T-201 (PR #74) and T-202 (PR #73) are merged |
 | 3. Syntax | Re-parsing a 10 MB file never stalls typing | Not started |
 | 4. Project | A 100 MB file opens in under 1 s; outside writes keep unsaved edits | Not started |
 | 5. Language servers | Khakha edits a real repo in each language; server memory is tracked | Not started |
@@ -39,21 +39,21 @@ flowchart LR
 
 What each phase delivers is in [CHANGELOG.md](CHANGELOG.md). What v1 must do, requirement by requirement, is in [docs/prd.md](docs/prd.md).
 
-## Now: finishing Phase 1's editor work
+## Phase 1's editor follow-ups
 
-Phase 1's code is merged. Three `helm-editor` follow-ups remain, one at a time in this order ([ADR 0018](docs/adr/0018-editor-task-order.md)). They touch only `helm-editor`, so they can run alongside Phase 2's work in `helm-ui`.
+These touch only `helm-editor`, so they can run alongside Phase 2's work, one at a time in this order ([ADR 0018](docs/adr/0018-editor-task-order.md)).
 
 | Task | What it does | State |
 | --- | --- | --- |
-| T-115 | Bracket objects follow Vim 9.1's forward search when no pair encloses the cursor | PR #55, green, council satisfied, waiting for Khakha to merge |
+| T-115 | Bracket objects follow Vim 9.1's forward search when no pair encloses the cursor | Merged (PR #55) |
 | T-117 | Fixes from T-112's post-merge council | No spec. Khakha picks which findings go in. |
-| T-113 | Vim's `f`, `t`, `F`, `T`, `;`, `,` and `r` | No spec. Waits for T-115 and T-117. |
+| T-113 | Vim's `f`, `t`, `F`, `T`, `;`, `,` and `r` | No spec. Waits for T-117. |
 
-## Next: Phase 2, the first window
+## Now: Phase 2, the first window
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-Khakha ruled on 8 December 2026 that Phase 1's gate passed. PR #54 adds T-201 to T-213. Each task gets its own spec before implementation. Arrows point from a task to the tasks that wait for it.
+T-201 (PR #74) and T-202 (PR #73) are merged: Helm opens an empty window, and `helm-project` loads and saves files. The next task is T-204, the editor view. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB
@@ -83,10 +83,7 @@ flowchart TB
     t203 & t208 & t209 & t210 & t211 & t212 --> t213
 ```
 
-Two things block Phase 2's code:
-
-1. **GPUI's licenses.** `cargo deny` rejects three crates in gpui 0.2.2's dependency tree: `cbindgen` and `option-ext` (MPL-2.0) and `hexf-parse` (CC0-1.0). On 8 December 2026 Khakha chose to allow these three by name, in a `deny.toml` exception PR of its own.
-2. **A macOS runner that presents a Metal frame.** T-201 checks whether GitHub's standard `macos-latest` runner can. If it can't, the NF-1 to NF-4 measurements need the paid `macos-26-xlarge` runner or another approach.
+T-201 answered Phase 2's open question: GPUI's test support and a native Metal first frame both run on GitHub's standard `macos-latest` runner (PR #74). gpui's license exceptions are settled ([ADR 0021](docs/adr/0021-gpui-license-exceptions-by-name.md)).
 
 ## Later phases
 
