@@ -49,12 +49,12 @@ Some of main's numbers, as criterion medians per iteration from CI's `bench-reco
 | `typing/type_10_chars_undo_1000_cursors_10mb` | Type 10 chars at 1,000 cursors, then undo | 11.2 ms |
 | `vim/dd_undo_1000_cursors_10mb` | Vim `dd` at 1,000 cursors, then undo | 2.8 ms |
 
-All 32 benchmarks are in [baselines/main.toml](crates/helm-bench/baselines/main.toml). The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, need a window. They get their first measurements in Phase 2: T-213 adds a macOS CI job for startup, memory, keypress to pixel and frame time.
+All 32 benchmarks are in [baselines/main.toml](crates/helm-bench/baselines/main.toml). The end-to-end budgets, such as keypress to pixel under 5 ms and memory under 100 MB, need a window. They get their first measurements in Phase 2: T-203 adds a macOS CI job for startup and memory, and T-213 measures keypress to pixel and frame time.
 
 ## Performance vs VS Code and Zed
 
 <!-- bench-compare:start -->
-This section will hold a table comparing Helm with VS Code and Zed on one Mac. It covers launch to first window, ready time and CPU until ready, peak and settled memory, idle CPU, quit time, and opening a 10,000-line file, a 10 MiB file and the Go repository (14,132 files). [bench/compare/METHOD.md](bench/compare/METHOD.md) defines each metric and flags the ones that vary between runs. Helm can't open a window yet, so the table arrives once T-201 and T-207 land and Helm's column holds measured numbers. No number here will be estimated.
+This section will hold a table comparing Helm with VS Code and Zed on one Mac. It covers launch to first window, ready time and CPU until ready, peak and settled memory, idle CPU, quit time, and opening a 10,000-line file, a 10 MiB file and the Go repository (14,132 files). [bench/compare/METHOD.md](bench/compare/METHOD.md) defines each metric and flags the ones that vary between runs. Helm can't open a file yet, so the table arrives once T-207 lands and Helm's column holds measured numbers. No number here will be estimated.
 
 The harness in [bench/compare/](bench/compare/README.md) already runs, and measures VS Code and Zed today. Its results are in [bench/compare/results/](bench/compare/results/). To run it and write the table here:
 
