@@ -104,6 +104,17 @@ class Rules(unittest.TestCase):
             with self.subTest(entry=entry):
                 self.assertEqual(run(entry), 1)
 
+    def test_new_adr_passes_and_edited_adr_fails(self):
+        self.assertEqual(run(added("docs/adr/0099-new.md")), 0)
+        for entry in (modified("docs/adr/0001-x.md"), removed("docs/adr/0001-x.md"), modified("docs/adr/README.md")):
+            with self.subTest(entry=entry):
+                self.assertEqual(run(entry), 1)
+
+    def test_other_docs_folders_stay_protected(self):
+        for entry in (added("docs/history/new.md"), added("docs/new.md")):
+            with self.subTest(entry=entry):
+                self.assertEqual(run(entry), 1)
+
     def test_rename_into_any_path_fails(self):
         self.assertEqual(run(renamed("notes.md", "docs/notes.md")), 1)
 

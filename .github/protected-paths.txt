@@ -16,7 +16,11 @@
 
 # Task specs, docs, CI and license config, toolchain pin, agent instructions.
 any   tasks/**
-any   docs/**
+any   docs/*
+any   docs/history/**
+# A new ADR is free. Editing a merged one, its Status line included, or the
+# folder's README needs the label, as ADR 0027 says.
+edit  docs/adr/**
 any   .github/**
 any   deny.toml
 any   rust-toolchain.toml
