@@ -1,38 +1,59 @@
-//! The macOS app: GPUI's `Application`, the window and its empty root view.
-//! Everything here names GPUI types and stays private to helm-ui.
+//! The macOS app and its empty window.
 
-use crate::RunOptions;
+use gpui::{
+    App, AppContext, Application, Bounds, Context, Empty, IntoElement, Render, Window,
+    WindowBounds, WindowHandle, WindowOptions, px, size,
+};
 
-/// Starts GPUI's `Application`, opens the window and, with
-/// `exit_after_first_frame`, quits after the first frame. See the crate docs.
+use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
+
 pub(crate) fn run(options: RunOptions) {
-    let _ = options;
-    todo!("T-201: start the GPUI app and open the window")
+    Application::new().run(move |cx| {
+        open_window(cx, options);
+        cx.on_window_closed(|cx| cx.quit()).detach();
+        cx.activate(true);
+    });
 }
 
-/// Opens the app's one window in `cx`. Both [`run`] and the tests call it.
-#[cfg_attr(not(feature = "test-support"), allow(dead_code))]
-pub(crate) fn open_window(cx: &mut gpui::App, options: RunOptions) -> gpui::WindowHandle<RootView> {
-    let _ = (cx, options);
-    todo!("T-201: open the window with its title, size and background")
+/// Opens the same window in the native app and the GPUI test platform.
+pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<RootView> {
+    let (width, height) = DEFAULT_WINDOW_SIZE;
+    let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
+    cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..WindowOptions::default()
+        },
+        |window, cx| {
+            window.set_window_title(WINDOW_TITLE);
+            cx.new(|_| RootView {
+                exit_after_first_frame: options.exit_after_first_frame,
+                #[cfg(feature = "test-support")]
+                frames: 0,
+            })
+        },
+    )
+    .expect("failed to open the Helm window")
 }
 
-/// The window's root view. It draws only the system background.
+/// The empty root leaves the platform window background visible.
 pub struct RootView {
-    /// How many times GPUI has drawn this view. The tests read it.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    exit_after_first_frame: bool,
+    #[cfg(feature = "test-support")]
     pub(crate) frames: usize,
 }
 
-impl gpui::Render for RootView {
-    fn render(
-        &mut self,
-        window: &mut gpui::Window,
-        cx: &mut gpui::Context<Self>,
-    ) -> impl gpui::IntoElement {
-        let _ = (window, cx);
-        todo!("T-201: count the frame and draw the system background");
-        #[allow(unreachable_code)]
-        gpui::Empty
+impl Render for RootView {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "test-support")]
+        {
+            self.frames += 1;
+        }
+        if std::mem::take(&mut self.exit_after_first_frame) {
+            // GPUI builds the scene in open_window. The first frame request
+            // presents it after running callbacks, so quit on the following one.
+            window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
+        }
+        Empty
     }
 }
