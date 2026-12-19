@@ -25,7 +25,6 @@ serde_json = "=1.0.157"
 toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 
 [dev-dependencies]
-helm-project = { path = "../helm-project" }
 # Plots off: CI only needs the numbers, and plotters pulls in a large tree.
 criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
 [[bench]]
@@ -70,8 +69,4 @@ harness = false
 
 [[bench]]
 name = "typing"
-harness = false
-
-[[bench]]
-name = "project"
 harness = false
