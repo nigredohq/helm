@@ -79,10 +79,10 @@ A flagged metric has `"high_variance": true` and a `"high_variance_reason"` in t
 - **Warm, not cold.** All numbers are warm starts. A cold start after a reboot is slower for every editor and the gaps change.
 - **One machine, local numbers.** These are local measurements on one Mac, with whatever else that Mac runs. They are not CI numbers and are not `bench-compare` results. The load columns in the JSON show how busy the machine was.
 - **8 GB machines swap.** On an 8 GB Mac, VS Code's tree near 1 GiB plus the rest of the system pushes macOS to compress and swap memory. That moves every editor's times, and it shrinks RSS most: macOS can swap out an idle editor's pages, so its RSS falls while its footprint, which counts compressed and swapped pages, stays. Each launch records the swap in use and the memory pressure level (1 normal, 2 warning, 4 critical) at the end of its watch, and the results file keeps them. Compare RSS only between runs on machines with no swap in use. RSCode's benchmark also records the compressor size, which this script doesn't.
-- **Helm has no window yet.** Until T-201 to T-203 land, Helm's column reads "not built yet", and `compare.py render --update-readme` refuses to write the README table.
+- **Helm can't open a file yet.** Until T-207 lands, Helm's column reads "not built yet", and `compare.py render --update-readme` refuses to write the README table.
 
 ## Not measured
 
 - **Typing latency.** It needs keypresses injected the same way into every editor and a screen capture to see the pixel change. T-213 measures Helm's keypress to pixel in CI.
 - **Cold start.** See "Warm caches" above.
-- **Helm's CI numbers.** T-203 adds a macOS CI job for Helm's first frame and memory, which compares a PR with its base. This directory compares editors on one machine, and CI can't run VS Code or Zed.
+- **Helm's CI numbers.** T-213 adds a macOS CI job for Helm's first frame and memory, which compares a PR with its base. This directory compares editors on one machine, and CI can't run VS Code or Zed.

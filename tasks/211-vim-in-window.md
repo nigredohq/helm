@@ -1,6 +1,6 @@
 # T-211: Vim in the window
 
-After: T-207. T-207 is after T-206, and T-206 is after T-205, so the key path is already merged. This task draws the one-line status area from T-207, so it does not move ahead of T-206 to T-210. T-109's implementation, which this task builds on, is merged (PR #42), with Khakha's grants: the `CommandArgs::register` field, and option (a), so `vim::keymap()` and `with_vim_commands()` are the full Vim keymap and registry.
+After: T-207. T-207 is after T-206, and T-206 is after T-205, so the key path is already merged. This task draws the one-line status area from T-207, so it does not move ahead of T-206 to T-209. T-109's implementation, which this task builds on, is merged (PR #42), with Khakha's grants: the `CommandArgs::register` field, and option (a), so `vim::keymap()` and `with_vim_commands()` are the full Vim keymap and registry.
 
 ## Goal
 
@@ -25,7 +25,7 @@ Every switch, from either trigger, runs in this order, before the next key: `Dis
 
 - **Cursor shape.** A block on the char at the visual cursor in `vim::NORMAL`, `vim::VISUAL`, `vim::VISUAL_LINE` and the pending modes. A bar in `vim::INSERT`, in T-109's command-line mode, and in VS Code. In visual modes the block sits on the char at the head end, which for a forward selection is the char just before the head byte, since T-108 stores a visual selection as the bytes it covers. On the empty last line or an empty line, the block is one space wide.
 - **Visual-line mode** draws each selection as whole lines, from the start of its first line to the end of its last line with the line break, while the stored selection stays charwise as T-108 decided.
-- **A clicked cursor in normal mode** at a line's end (T-210) draws on the last char of that line, which is where T-108's settling will put it on the next command.
+- **A clicked cursor in normal mode** at a line's end (T-209, Part 2) draws on the last char of that line, which is where T-108's settling will put it on the next command.
 
 **Status area.** The one-line status area from T-207 shows, in Vim, the mode name, the pending count and operator as typed (`2d`), the pending register (`"a`), and while T-109's command line is open, `:` followed by `KeyState::line`. A `CommandError::Ex` shows its error there. In VS Code it shows nothing new. This task does not invent a second status area so it can start before T-207.
 
@@ -33,7 +33,7 @@ Every switch, from either trigger, runs in this order, before the next key: `Dis
 
 ## Choices made and rejected
 
-- **After T-207, because the status area is T-207's.** Rejected: moving this task ahead of T-206 to T-210. An earlier Vim window would need its own status line.
+- **After T-207, because the status area is T-207's.** Rejected: moving this task ahead of T-206 to T-209. An earlier Vim window would need its own status line.
 - **Switch order is `set_keymap`, then `end_undo_group` on every editor, then `sync`.** That is the order T-108's three-undo-steps test assumes.
 - **The toggle key is `cmd-k cmd-v` on both keymap copies until Khakha picks another (question 1).** Rejected: editing the pinned bindings in `vscode.rs` or `vim_keymap.rs`.
 - **This file only sets the task.** The spec PR adds the stubs and the ignored tests. Rejected: putting `todo!()` stubs or tests in the task-list PR.
@@ -64,4 +64,4 @@ None new. T-213's NF-1 run types in VS Code mode; the PR reports, labelled local
 ## Open questions for Khakha
 
 1. **The toggle key (default: `cmd-k cmd-v` on both keymaps).** Any key you prefer, or none until ST-1?
-2. **Order (default: after T-207).** The status area is T-207's, so this task waits for T-207. It does not move ahead of T-206 to T-210. Starting it right after T-205 would need a status line of its own, which this spec rejects. The question does not block implementation. The spec takes the default until Khakha answers.
+2. **Order (default: after T-207).** The status area is T-207's, so this task waits for T-207. It does not move ahead of T-206 to T-209. Starting it right after T-205 would need a status line of its own, which this spec rejects. The question does not block implementation. The spec takes the default until Khakha answers.

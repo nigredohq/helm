@@ -60,27 +60,22 @@ flowchart TB
     gate{{"Phase 1 gate passed<br/>8 December 2026"}}
     t201["T-201 pin gpui, empty window,<br/>--exit-after-first-frame"]
     t202["T-202 load and save a file<br/>atomically, exact bytes"]
-    t203["T-203 measure startup and<br/>memory in macOS CI"]
     t204["T-204 editor view: shaped lines,<br/>cursors, selections"]
     t205["T-205 keyboard input through<br/>the Dispatcher"]
     t206["T-206 scrolling, cursor in view,<br/>Page Up and Page Down"]
-    t207["T-207 open, edit and<br/>save one file"]
+    t207["T-207 open, edit and save one file,<br/>UI-thread blocking assertion"]
     t208["T-208 IME, dead keys,<br/>emoji picker"]
-    t209["T-209 macOS clipboard"]
-    t210["T-210 mouse"]
+    t209["T-209 macOS clipboard and mouse"]
     t211["T-211 Vim in the window"]
-    t212["T-212 debug assertion on<br/>blocking the UI thread"]
-    t213["T-213 keypress and frame-time<br/>measurement, Phase 2 gate run"]
+    t213["T-213 startup, memory, keypress and<br/>frame-time measurement, Phase 2 gate run"]
 
     gate --> t201 & t202
-    t201 & t202 --> t203
     t201 & t202 --> t204
     t204 --> t205 --> t206
     t202 & t206 --> t207
-    t207 --> t208 --> t209 --> t210
+    t207 --> t208 --> t209
     t207 --> t211
-    t207 --> t212
-    t203 & t208 & t209 & t210 & t211 & t212 --> t213
+    t208 & t209 & t211 --> t213
 ```
 
 T-201 answered Phase 2's open question: GPUI's test support and a native Metal first frame both run on GitHub's standard `macos-latest` runner (PR #74). gpui's license exceptions are settled ([ADR 0021](docs/adr/0021-gpui-license-exceptions-by-name.md)).

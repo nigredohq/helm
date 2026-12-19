@@ -58,7 +58,7 @@ Shaping time isn't benchmarked here because it needs the window. T-213 measures 
 
 ## Out of scope
 
-- Keyboard input: T-205. Scrolling beyond a fixed position: T-206. Mouse: T-210.
+- Keyboard input: T-205. Scrolling beyond a fixed position: T-206. Mouse: T-209, Part 2.
 - Syntax colours (Phase 3), the gutter and line numbers, soft wrap (not in the PRD), ligatures, and font fallback settings.
 - Goal columns in display columns. `helm-editor`'s goal column counts chars (T-107), so moving up and down past a wide character or a tab lands a column off from what the eye expects. Fixing that needs a measure passed into `helm-editor`, a later `helm-editor` task.
 
