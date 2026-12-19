@@ -19,15 +19,12 @@
 //!
 //! # The first-frame callback
 //!
-//! With [`RunOptions::exit_after_first_frame`] set, the root view registers a
-//! callback with GPUI 0.2.2's `Window::on_next_frame` during its first
-//! render. GPUI runs `on_next_frame` callbacks at the start of the next frame
-//! request from the display link, before that request draws anything. By then
-//! the first frame has been drawn and handed to Metal with `present`. It is
-//! not the moment the display shows the frame: GPUI 0.2.2 exposes no
-//! presentation callback. The callback quits the app with exit code 0. This
-//! is the moment NF-3's `hyperfine` run of `helm --exit-after-first-frame`
-//! times.
+//! With [`RunOptions::exit_after_first_frame`] set, the root view uses GPUI
+//! 0.2.2's `Window::on_next_frame` during its first render. Opening the
+//! window builds its scene. The next frame request runs callbacks before
+//! presenting the scene to Metal, so that callback schedules the quit for
+//! the following request. NF-3 times process exit after this submission.
+//! GPUI exposes no callback for the moment the display shows the frame.
 //!
 //! # How the app quits on macOS
 //!
