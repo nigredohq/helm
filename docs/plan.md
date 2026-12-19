@@ -173,8 +173,6 @@ T-001 to T-004 have no product behavior to test, so their acceptance is that CI 
 
 ## Phase 2 tasks
 
-Khakha ruled on 8 December 2026 that Phase 1's gate passed. T-201 and T-202 still wait for a go-ahead for Phase 2.
-
 This section is the task list. Each task's spec comes before its implementation: in its own spec PR, or for a task that changes no crate below `helm-ui`, in the first commit of the task's one PR (ADR 0025). That PR adds the interface stubs, with `todo!()` bodies, and the acceptance tests, each marked `#[ignore]`. The task-list PR adds no tests and no `todo!()` stubs.
 
 T-201 finds out whether GPUI's test support runs on CI. T-204 to T-212 rest nine acceptance files on that support. If T-201 finds it cannot run on CI, those tasks stop and Khakha decides the fallback.
