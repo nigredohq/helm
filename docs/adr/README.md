@@ -4,7 +4,7 @@ Each file here records one design call: what was decided, why, and what follows 
 
 - Khakha makes every decision. An agent writes the ADR in the PR that carries the work, quoting Khakha's words where they exist.
 - An ADR is never rewritten after it merges, except its Status line. A reversal is a new ADR, and the old one becomes "Superseded by NNNN".
-- `docs/plan.md`'s Decisions table stays the source of truth for its eleven rows. Each row links to the ADR (0002 to 0010) that gives its reasons.
+- `docs/plan.md`'s Decisions table stays the source of truth for its eleven rows. ADRs 0002 to 0009 restate them with reasons.
 - This folder is under the protected `docs/**` path, so a PR that adds an ADR needs the `approved-protected` label.
 
 ## Index
