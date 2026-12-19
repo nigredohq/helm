@@ -31,9 +31,8 @@ Each file here records one design call: what was decided, why, and what follows 
 | [0018](0018-editor-task-order.md) | Order of the remaining helm-editor tasks | 2026-11-28 | Accepted |
 | [0019](0019-grok-takes-cursors-council-seat.md) | Grok takes Cursor's council seat and implements most tasks | 2026-12-05 | Accepted, PR #53 open |
 | [0020](0020-spec-first-working-model.md) | Khakha writes the specs; agents implement | 2026-12-07 | Accepted |
-| [0021](0021-gpui-license-exceptions-by-name.md) | gpui's non-permissive dependencies are allowed by name in deny.toml | 2026-12-14 | Accepted, two exceptions superseded by 0024 |
+| [0021](0021-gpui-license-exceptions-by-name.md) | gpui's non-permissive dependencies are allowed by name in deny.toml | 2026-12-14 | Accepted |
 | [0022](0022-speed-memory-and-safety-rules.md) | Speed, memory and safety rules for agents | 2026-12-14 | Accepted |
-| [0024](0024-deny-checks-only-macos-and-linux.md) | cargo-deny checks only the macOS and Linux targets | 2026-12-17 | Accepted |
 
 ## Template
 
