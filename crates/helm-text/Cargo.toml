@@ -7,6 +7,9 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 # The rope behind `Buffer`. Pinned to the latest 1.x release; 2.0 is still a
 # beta. Default features are off because `unicode_lines` would count U+2028,
