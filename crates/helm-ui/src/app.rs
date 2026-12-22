@@ -1,25 +1,30 @@
 //! The macOS app and its window.
 
+use std::time::Instant;
+
 use gpui::{
-    App, AppContext, Application, Bounds, Context, Entity, IntoElement, Render, Window,
-    WindowBounds, WindowHandle, WindowOptions, px, size,
+    App, AppContext, Application, Bounds, Context, Entity, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Render, Styled, Window, WindowBounds, WindowHandle,
+    WindowOptions, div, px, size,
 };
-use helm_editor::{Selection, Selections};
-use helm_text::{Buffer, BufferSet, Snapshot};
+use helm_editor::{Dispatcher, Editor, KeyState, Request, Resolution, Session};
+use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
 use crate::editor_view::EditorView;
+use crate::input::{self, key_event};
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 pub(crate) fn run(options: RunOptions) {
     Application::new().run(move |cx| {
-        open_window(cx, options);
+        open_window(cx, "", options);
         cx.on_window_closed(|cx| cx.quit()).detach();
         cx.activate(true);
     });
 }
 
-/// Opens the same window in the native app and the GPUI test platform.
-pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<RootView> {
+/// Opens the same window in the native app and the GPUI test platform, on a
+/// buffer holding `text`. The app's is empty until T-207 loads files.
+pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> WindowHandle<RootView> {
     let (width, height) = DEFAULT_WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     cx.open_window(
@@ -29,37 +34,130 @@ pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<Roo
         },
         |window, cx| {
             window.set_window_title(WINDOW_TITLE);
-            let editor = cx.new(|_| empty_editor());
-            cx.new(|_| RootView {
-                editor,
-                exit_after_first_frame: options.exit_after_first_frame,
-                #[cfg(feature = "test-support")]
-                frames: 0,
-            })
+            cx.new(|cx| RootView::new(text, options, window, cx))
         },
     )
     .expect("failed to open the Helm window")
 }
 
-/// A view of an empty buffer with one cursor, until T-207 loads files.
-fn empty_editor() -> EditorView<Snapshot> {
-    let mut set = BufferSet::new();
-    let id = set.add(Buffer::new());
-    let snapshot = set.snapshot(id).expect("just added");
-    let version = snapshot.version();
-    EditorView::new(snapshot, version, Selections::single(Selection::cursor(0)))
-}
-
-/// The window's root: the editor view, filling it.
+/// The window's root: the editor, its view filling the window, and the keys
+/// that go to it.
 pub struct RootView {
-    editor: Entity<EditorView<Snapshot>>,
+    /// One per app, as is `session`. The app has one window.
+    pub(crate) dispatcher: Dispatcher,
+    session: Session,
+    pub(crate) set: BufferSet,
+    pub(crate) editor: Editor,
+    pub(crate) keys: KeyState,
+    view: Entity<EditorView<Snapshot>>,
+    focus: FocusHandle,
+    /// The origin of the times the editor gets.
+    started: Instant,
     exit_after_first_frame: bool,
     #[cfg(feature = "test-support")]
     pub(crate) frames: usize,
 }
 
+impl RootView {
+    /// An editor on a buffer holding `text`, with one cursor at its start.
+    fn new(text: &str, options: RunOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut set = BufferSet::new();
+        let id = set.add(Buffer::from(text));
+        let format = FileFormat {
+            bom: false,
+            line_endings: LineEndings::count(text),
+        };
+        let editor = Editor::new(id, format);
+        let snapshot = set.snapshot(id).expect("just added");
+        let version = snapshot.version();
+        let selections = editor.selections().clone();
+        let dispatcher = input::dispatcher();
+
+        let focus = cx.focus_handle();
+        window.focus(&focus);
+        cx.observe_window_activation(window, |root, window, _| {
+            if !window.is_window_active() {
+                root.keys.cancel();
+            }
+        })
+        .detach();
+
+        Self {
+            keys: dispatcher.key_state(),
+            dispatcher,
+            session: Session::new(),
+            set,
+            editor,
+            view: cx.new(|_| EditorView::new(snapshot, version, selections)),
+            focus,
+            started: cx.background_executor().now(),
+            exit_after_first_frame: options.exit_after_first_frame,
+            #[cfg(feature = "test-support")]
+            frames: 0,
+        }
+    }
+
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(event) = key_event(&event.keystroke, window.capslock().on) else {
+            return;
+        };
+        // GPUI's event has no time of its own. The executor's clock is the
+        // system's, and tests can move it.
+        let now = cx.background_executor().now();
+        self.editor.set_time(now.duration_since(self.started));
+        let dispatched = self.dispatcher.dispatch_in(
+            &mut self.keys,
+            &event,
+            &[],
+            &mut self.editor,
+            &mut self.set,
+            &mut self.session,
+        );
+        match dispatched {
+            // The platform may have a use for it.
+            Ok((Resolution::Unbound, _)) => return,
+            Ok((_, requests)) => requests.into_iter().for_each(carry_out),
+            Err(error) => {
+                if cfg!(debug_assertions) {
+                    eprintln!("helm: {error}");
+                }
+            }
+        }
+        // GPUI gives a key that goes on from here to the text input too.
+        cx.stop_propagation();
+        self.show_changes(cx);
+    }
+
+    /// Redraws if the text or the selections differ from what the view has.
+    fn show_changes(&self, cx: &mut Context<Self>) {
+        let snapshot = self
+            .set
+            .snapshot(self.editor.buffer())
+            .expect("the editor's buffer is in the set");
+        let version = snapshot.version();
+        let selections = self.editor.selections();
+        if !self.view.read(cx).shows(version, selections) {
+            let selections = selections.clone();
+            self.view.update(cx, |view, cx| {
+                view.set_buffer(snapshot, version, selections, cx);
+            });
+        }
+    }
+}
+
+/// Does what a command asked of the window. Nothing yet: T-207 does the file
+/// requests and T-209 the clipboard.
+fn carry_out(request: Request) {
+    match request {
+        Request::Save { .. }
+        | Request::Close { .. }
+        | Request::Open { .. }
+        | Request::SetClipboard { .. } => {}
+    }
+}
+
 impl Render for RootView {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(feature = "test-support")]
         {
             self.frames += 1;
@@ -69,6 +167,10 @@ impl Render for RootView {
             // presents it after running callbacks, so quit on the following one.
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
-        self.editor.clone()
+        div()
+            .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .child(self.view.clone())
     }
 }

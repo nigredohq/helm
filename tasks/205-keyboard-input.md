@@ -59,3 +59,7 @@ None gated here; T-213 times the whole key path for NF-1. What NF-1's 5 ms can s
 ## Open questions for Khakha
 
 1. **Key-down order (default: the key-down handler runs first, and a handled key is not also inserted).** This spec assumes GPUI 0.2.2 calls the key-down handler before the input handler, and that a handled key can stop the platform from inserting the text again. That order is not checked against GPUI's source in this file. The implementation confirms it. If the order is the other way, the PR says so. T-208's key routing builds on this default. The question does not block T-205 from starting.
+
+2. **One PR or two, and does implementation wait for approval of the spec commit?** ADR 0025 replaces this file's "own spec PR": one draft PR whose first commit is the spec. Answered 22 December 2026: Khakha approved the plan and picked "Go straight through", so for T-205 only, implementation doesn't wait for approval of that commit.
+3. **What makes `cmd-k` a pending chord in the focus test?** `vscode::keymap()` has no chord, so `cmd-k` is unbound and the test would pass with no cancel code. Answered 22 December 2026: Khakha picked "Test-only binding". The test binds `cmd-k cmd-s` through `test_support`, checks that `cmd-k` is pending, then checks that losing focus clears it. The shipped keymap doesn't change ([ADR 0029](../docs/adr/0029-shipped-vscode-keymap-has-no-chord.md)).
+4. **Who reviews?** Answered 22 December 2026: Khakha picked "Self-review plus delegate". The implementer reviews first, then one council delegate, as ADR 0025 says.

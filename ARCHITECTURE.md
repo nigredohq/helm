@@ -81,13 +81,13 @@ flowchart TB
 
 ## How a keypress becomes text
 
-Everything from the `Dispatcher` down is built and tested. The window side arrives in Phase 2.
+Everything from the key event to the redraw is built and tested. Input methods, the mouse and carrying out `Request`s arrive later in Phase 2 (T-207 to T-209).
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor You
-    participant UI as helm-ui<br/>(UI thread, Phase 2)
+    participant UI as helm-ui<br/>(UI thread)
     participant D as Dispatcher<br/>(helm-editor)
     participant R as CommandRegistry<br/>(helm-editor)
     participant E as Editor<br/>(helm-editor)

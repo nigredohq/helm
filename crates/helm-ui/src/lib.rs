@@ -23,6 +23,19 @@
 //! them. It names no GPUI type, so its tests and benchmarks run on every
 //! platform. The macOS view shapes and paints what it says.
 //!
+//! # Keyboard input (T-205)
+//!
+//! Every key-down becomes a `helm_editor::KeyEvent` and goes through one
+//! `Dispatcher` with VS Code's keymap. A key the dispatcher handles stops
+//! there, so the platform doesn't insert its text a second time. Losing the
+//! window's focus drops a half-typed chord.
+//!
+//! GPUI 0.2.2 calls the key-down handler first for a key that types text, and
+//! for any key with Ctrl or Fn. Another key with no text, such as an arrow or
+//! Cmd+Z, goes to macOS's input context first. So does every key while an
+//! input method is composing. The input context can keep the key, and otherwise
+//! the handler gets it. T-208 builds on that order.
+//!
 //! # The first-frame callback
 //!
 //! With [`RunOptions::exit_after_first_frame`] set, the root view uses GPUI
@@ -49,6 +62,9 @@ mod app;
 
 #[cfg(target_os = "macos")]
 mod editor_view;
+
+#[cfg(target_os = "macos")]
+mod input;
 
 #[cfg(all(target_os = "macos", feature = "test-support"))]
 #[doc(hidden)]
