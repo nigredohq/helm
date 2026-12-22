@@ -84,6 +84,9 @@ The v1 user is Khakha: a developer on macOS who writes TS, JS, Go and Rust, work
 | ST-2 | Must | Light and dark themes that follow macOS appearance | Switches live |
 | ST-3 | Must | Command palette listing every command with its key binding | Every command in this PRD is in it |
 | ST-4 | Should | Two window layouts, framed (the default) and docked, chosen in settings or from the command palette | The switch applies to the open window without a restart |
+| ST-5 | Should | Terminal font, set in the settings file; it falls back to the editor's font | A test sets a font and the terminal uses it; with no value the terminal uses the editor's font |
+| ST-6 | Should | Terminal position, below the editor (the default) or beside it, chosen in settings or from the command palette | The switch applies to the open window and keeps every terminal tab running |
+| ST-7 | Should | Terminal tabs mark a command as running, passed or failed, from a shell script Helm loads into the login shell; a setting turns the script off | With the setting off, Helm loads no script, tabs show no marks and the terminal still works |
 
 ## Non-functional requirements
 
