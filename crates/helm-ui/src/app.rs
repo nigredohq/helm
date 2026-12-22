@@ -7,11 +7,12 @@ use gpui::{
     IntoElement, KeyDownEvent, ParentElement, Render, Styled, Window, WindowBounds, WindowHandle,
     WindowOptions, div, px, size,
 };
-use helm_editor::{Dispatcher, Editor, KeyState, Request, Resolution, Session};
+use helm_editor::{Dispatcher, Editor, KeyState, Motion, Request, Resolution, Session};
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
 use crate::editor_view::EditorView;
-use crate::input::{self, key_event};
+use crate::input::{self, PageCommand, key_event};
+use crate::layout::LINE_HEIGHT;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 pub(crate) fn run(options: RunOptions) {
@@ -49,7 +50,7 @@ pub struct RootView {
     pub(crate) set: BufferSet,
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
-    view: Entity<EditorView<Snapshot>>,
+    pub(crate) view: Entity<EditorView<Snapshot>>,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -116,7 +117,14 @@ impl RootView {
         match dispatched {
             // The platform may have a use for it.
             Ok((Resolution::Unbound, _)) => return,
-            Ok((_, requests)) => requests.into_iter().for_each(carry_out),
+            Ok((resolution, requests)) => {
+                requests.into_iter().for_each(carry_out);
+                if let Resolution::Run(invocation) = resolution
+                    && let Some(command) = input::page_command(invocation.command.as_str())
+                {
+                    self.page(command, cx);
+                }
+            }
             Err(error) => {
                 if cfg!(debug_assertions) {
                     eprintln!("helm: {error}");
@@ -128,7 +136,28 @@ impl RootView {
         self.show_changes(cx);
     }
 
-    /// Redraws if the text or the selections differ from what the view has.
+    /// Moves every cursor by one viewport of lines, and the view with them.
+    fn page(&mut self, command: &PageCommand, cx: &mut Context<Self>) {
+        let lines = self.view.read(cx).page();
+        for _ in 0..lines {
+            let moved = if command.select {
+                self.editor.extend_selections(&self.set, command.motion)
+            } else {
+                self.editor.move_cursors(&self.set, command.motion)
+            };
+            moved.expect("the editor's buffer is in the set");
+        }
+        let down = lines as f32 * LINE_HEIGHT;
+        let delta = if command.motion == Motion::Up {
+            -down
+        } else {
+            down
+        };
+        self.view.update(cx, |view, cx| view.scroll_by(delta, cx));
+    }
+
+    /// If the text or the selections differ from what the view has, redraws
+    /// and scrolls the primary cursor into view.
     fn show_changes(&self, cx: &mut Context<Self>) {
         let snapshot = self
             .set
@@ -140,6 +169,7 @@ impl RootView {
             let selections = selections.clone();
             self.view.update(cx, |view, cx| {
                 view.set_buffer(snapshot, version, selections, cx);
+                view.show_cursor(cx);
             });
         }
     }

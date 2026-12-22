@@ -43,8 +43,7 @@ pub fn selections(view: &RootView) -> &Selections {
 
 /// Where the window's editor view is scrolled to.
 pub fn scroll(view: &RootView, cx: &gpui::App) -> ScrollPosition {
-    let _ = (view, cx);
-    todo!("T-206")
+    view.view.read(cx).scroll()
 }
 
 /// The key state of the window's editor.

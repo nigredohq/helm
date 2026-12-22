@@ -85,7 +85,6 @@ impl Fixture<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn cmd_down_shows_the_last_line_and_cmd_up_the_first(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.press("cmd-down");
@@ -97,7 +96,6 @@ fn cmd_down_shows_the_last_line_and_cmd_up_the_first(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn page_down_moves_the_cursor_and_the_view_and_page_up_undoes_it(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let page = f.page();
@@ -114,7 +112,6 @@ fn page_down_moves_the_cursor_and_the_view_and_page_up_undoes_it(cx: &mut TestAp
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn page_down_keeps_the_cursors_row_and_column(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let page = f.page();
@@ -131,7 +128,6 @@ fn page_down_keeps_the_cursors_row_and_column(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn page_down_and_up_stop_at_the_ends(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.press("cmd-down");
@@ -145,7 +141,6 @@ fn page_down_and_up_stop_at_the_ends(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn shift_page_down_and_up_select(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let page = f.page();
@@ -159,7 +154,6 @@ fn shift_page_down_and_up_select(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn the_wheel_moves_the_view_and_not_the_cursor(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.wheel_pixels(-50.5);
@@ -177,7 +171,6 @@ fn the_wheel_moves_the_view_and_not_the_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn a_change_scrolls_back_to_the_cursor(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let page = f.page();
@@ -200,7 +193,6 @@ fn a_change_scrolls_back_to_the_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn moving_down_scrolls_only_past_the_edge(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let page = f.page();
@@ -214,7 +206,6 @@ fn moving_down_scrolls_only_past_the_edge(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn a_resize_keeps_the_top_line_and_the_end_in_reach(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.wheel_pixels(-5007.0);
@@ -229,7 +220,6 @@ fn a_resize_keeps_the_top_line_and_the_end_in_reach(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-206: not implemented yet"]
 fn deleting_the_text_brings_the_view_back(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.press("cmd-down cmd-a backspace");

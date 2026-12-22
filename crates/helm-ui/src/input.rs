@@ -1,15 +1,80 @@
 //! Keyboard input: GPUI's keystrokes as `helm-editor`'s key events, and the
 //! dispatcher they go through (T-205).
 
-use helm_editor::{CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers, vscode};
+use helm_editor::{
+    Binding, Command, CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers, Motion,
+    vscode,
+};
+
+/// A command that moves the cursors by one viewport (T-206).
+pub(crate) struct PageCommand {
+    id: &'static str,
+    title: &'static str,
+    keys: &'static str,
+    /// What it repeats, once per line of the viewport.
+    pub(crate) motion: Motion,
+    /// Whether it extends the selections instead of moving them.
+    pub(crate) select: bool,
+}
+
+const PAGE_COMMANDS: [PageCommand; 4] = [
+    PageCommand {
+        id: "ui.page_up",
+        title: "Page up",
+        keys: "pageup",
+        motion: Motion::Up,
+        select: false,
+    },
+    PageCommand {
+        id: "ui.page_down",
+        title: "Page down",
+        keys: "pagedown",
+        motion: Motion::Down,
+        select: false,
+    },
+    PageCommand {
+        id: "ui.select_page_up",
+        title: "Select page up",
+        keys: "shift-pageup",
+        motion: Motion::Up,
+        select: true,
+    },
+    PageCommand {
+        id: "ui.select_page_down",
+        title: "Select page down",
+        keys: "shift-pagedown",
+        motion: Motion::Down,
+        select: true,
+    },
+];
+
+/// The page command with id `id`, if it is one.
+pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
+    PAGE_COMMANDS.iter().find(|command| command.id == id)
+}
 
 /// The app's one dispatcher, with VS Code's keymap.
 ///
 /// Commands only `helm-ui` can run go here: register each on the registry
 /// under a `ui.` id, and bind it on this copy of the keymap with
-/// `Keymap::bind`.
+/// `Keymap::bind`. A command's function can't reach the window, so one that
+/// needs it does nothing there, and `RootView` carries it out by its id after
+/// the dispatch.
 pub(crate) fn dispatcher() -> Dispatcher {
-    Dispatcher::new(CommandRegistry::with_vim_commands(), vscode::keymap())
+    let mut registry = CommandRegistry::with_vim_commands();
+    let mut keymap = vscode::keymap();
+    for command in &PAGE_COMMANDS {
+        registry
+            .register(Command {
+                id: command.id.into(),
+                title: command.title,
+                run: |_| Ok(()),
+            })
+            .expect("a valid id, registered once");
+        let binding = Binding::run(command.keys, command.id).expect("valid keys");
+        keymap.bind(binding).expect("the binding names no mode");
+    }
+    Dispatcher::new(registry, keymap)
 }
 
 /// The key event for a GPUI key-down, or `None` for a key Helm has no name
