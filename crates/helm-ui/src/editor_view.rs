@@ -82,6 +82,11 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         cx.notify();
     }
 
+    /// Whether the view already has this version and these selections.
+    pub(crate) fn shows(&self, version: Version, selections: &Selections) -> bool {
+        self.version == version && self.selections == *selections
+    }
+
     /// Scrolls to `scroll`.
     pub fn set_scroll(&mut self, scroll: ScrollPosition, cx: &mut Context<Self>) {
         self.scroll = scroll;

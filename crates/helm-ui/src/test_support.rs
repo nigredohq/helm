@@ -4,7 +4,7 @@
 //! interface. It exists only with the `test-support` feature, which only
 //! helm-ui's dev-dependency on itself turns on.
 
-use helm_editor::{KeyState, Selections};
+use helm_editor::{Binding, KeyState, Selections};
 
 use crate::RunOptions;
 pub use crate::app::RootView;
@@ -28,22 +28,28 @@ pub fn frames_drawn(view: &RootView) -> usize {
 }
 
 /// The text of the window's buffer.
-pub fn text(_view: &RootView) -> String {
-    todo!("T-205")
+pub fn text(view: &RootView) -> String {
+    view.set
+        .get(view.editor.buffer())
+        .expect("the editor's buffer is in the set")
+        .to_string()
 }
 
 /// The selections of the window's editor.
-pub fn selections(_view: &RootView) -> &Selections {
-    todo!("T-205")
+pub fn selections(view: &RootView) -> &Selections {
+    view.editor.selections()
 }
 
 /// The key state of the window's editor.
-pub fn key_state(_view: &RootView) -> &KeyState {
-    todo!("T-205")
+pub fn key_state(view: &RootView) -> &KeyState {
+    &view.keys
 }
 
 /// Binds `keys` to `command` in the window's copy of the keymap. The VS Code
 /// keymap has no chord, so the chord test adds one.
-pub fn bind(_view: &mut RootView, _keys: &str, _command: &str) {
-    todo!("T-205")
+pub fn bind(view: &mut RootView, keys: &str, command: &str) {
+    let mut keymap = view.dispatcher.keymap().clone();
+    let binding = Binding::run(keys, command).expect("valid keys");
+    keymap.bind(binding).expect("the binding names no mode");
+    view.dispatcher.set_keymap(keymap);
 }

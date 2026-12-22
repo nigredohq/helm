@@ -105,7 +105,6 @@ impl Pair<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn typing_inserts_text(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("h e l l o space W !");
@@ -113,7 +112,6 @@ fn typing_inserts_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn enter_writes_the_buffers_line_break(cx: &mut TestAppContext) {
     let mut f = open(cx, "a\r\nb\r\n");
     f.press("right enter x");
@@ -121,7 +119,6 @@ fn enter_writes_the_buffers_line_break(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn backspace_and_arrows_match_headless(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\ntwo\nthree");
     f.press("down right right backspace left up x down down end backspace");
@@ -131,7 +128,6 @@ fn backspace_and_arrows_match_headless(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn undo_and_redo_match_headless(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("a b left c cmd-z");
@@ -143,7 +139,6 @@ fn undo_and_redo_match_headless(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn cmd_d_adds_a_cursor_and_typing_goes_to_both(cx: &mut TestAppContext) {
     let mut f = open(cx, "foo bar foo");
     f.press("cmd-d cmd-d x y");
@@ -156,7 +151,6 @@ fn cmd_d_adds_a_cursor_and_typing_goes_to_both(cx: &mut TestAppContext) {
 /// GPUI hands a key's text to the platform's text input only when the key was
 /// not handled, so a handled key is inserted once.
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn a_handled_key_goes_no_further(cx: &mut TestAppContext) {
     let f = open(cx, "");
     let mut handled = |keys: &str| {
@@ -171,7 +165,6 @@ fn a_handled_key_goes_no_further(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn losing_focus_drops_a_pending_chord(cx: &mut TestAppContext) {
     let f = open(cx, "");
     f.view.update(f.cx, |view, _| {
@@ -189,7 +182,6 @@ fn losing_focus_drops_a_pending_chord(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn a_typing_pause_starts_a_new_undo_step(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("a b");
@@ -201,7 +193,6 @@ fn a_typing_pause_starts_a_new_undo_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn typing_with_no_pause_is_one_undo_step(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("a b c d cmd-z");
@@ -209,7 +200,6 @@ fn typing_with_no_pause_is_one_undo_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-205: not implemented yet"]
 fn the_window_redraws_only_when_something_changed(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     let start = f.frames();

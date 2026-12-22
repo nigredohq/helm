@@ -26,7 +26,6 @@ fn assert_key(keys: &str, text: Option<&str>, expected: &str) {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn letters_and_digits_type_themselves() {
     for c in ('a'..='z').chain('0'..='9') {
         let key = c.to_string();
@@ -38,7 +37,6 @@ fn letters_and_digits_type_themselves() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn shift_folds_into_the_character() {
     // GPUI keeps Shift apart for a to z only.
     for c in 'a'..='z' {
@@ -57,7 +55,6 @@ fn shift_folds_into_the_character() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn named_keys_keep_their_names_and_type_nothing() {
     for name in [
         "backspace",
@@ -86,7 +83,6 @@ fn named_keys_keep_their_names_and_type_nothing() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn modifiers_carry_over_alone_and_combined() {
     for bits in 1..16 {
         let mut modifiers = String::new();
@@ -107,7 +103,6 @@ fn modifiers_carry_over_alone_and_combined() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn option_letters_carry_the_text_they_type() {
     let event = key_event(&gpui_key("alt-a", Some("å")), false).expect("a key");
     let keystroke = KeyEvent::parse("alt-a").unwrap().keystroke;
@@ -116,7 +111,6 @@ fn option_letters_carry_the_text_they_type() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn caps_lock_changes_the_text_and_not_the_keystroke() {
     let caps = |keys, text| key_event(&gpui_key(keys, text), true).expect("a key");
     let a = caps("a", Some("a"));
@@ -130,7 +124,6 @@ fn caps_lock_changes_the_text_and_not_the_keystroke() {
 }
 
 #[test]
-#[ignore = "T-205: not implemented yet"]
 fn keys_helm_has_no_name_for_are_dropped() {
     // `insert`, `f21` and `f35` are GPUI's names. A modifier alone parses to
     // its own name, and an unknown media key can come with an empty one.
