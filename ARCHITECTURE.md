@@ -34,6 +34,7 @@ flowchart TB
     ui --> services
     editor --> text
     services --> text
+    bench -.-> ui
     bench -.-> editor
     bench -.-> text
 
