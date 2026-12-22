@@ -2682,6 +2682,7 @@ dependencies = [
  "helm-project",
  "helm-syntax",
  "helm-terminal",
+ "helm-text",
  "helm-ui",
 ]
 

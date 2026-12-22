@@ -36,8 +36,15 @@
 use std::error::Error;
 use std::fmt;
 
+pub mod layout;
+
 #[cfg(target_os = "macos")]
 mod app;
+
+// Only the tests reach the view until T-204's implementation puts it in the
+// window.
+#[cfg(all(target_os = "macos", feature = "test-support"))]
+mod editor_view;
 
 #[cfg(all(target_os = "macos", feature = "test-support"))]
 #[doc(hidden)]

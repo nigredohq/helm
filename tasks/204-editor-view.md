@@ -64,4 +64,11 @@ Shaping time isn't benchmarked here because it needs the window. T-213 measures 
 
 ## Open questions for Khakha
 
-none
+1. **What does the real window draw before T-207 loads a file?** Answered 22 December 2026: Khakha picked "View on an empty buffer". The window draws the editor view on an empty buffer with one cursor, and the `helm` crate doesn't change ([ADR 0028](../docs/adr/0028-window-shows-the-editor-view-on-an-empty-buffer.md)).
+2. **Do the benchmarks stay in `helm-bench`?** `helm-ui` depends on `helm-project`, and a `helm-project` dependency in `helm-bench` slowed `encoding/decode_encode_bom_10mb` by 21 to 26% on CI (PR #73). Answered 22 December 2026: Khakha picked "helm-bench, as specced". If CI shows the same slowdown after one rerun, the task stops and Khakha gets the numbers.
+3. **One PR or two?** ADR 0025 replaces this file's "own spec PR": one draft PR whose first commit is the spec. Answered 22 December 2026: Khakha approved the plan and picked "Stop at spec commit", so implementation waits for approval of that commit.
+
+The approved plan also settles two readings of this file:
+
+- Every edit raises the buffer's `Version`. When it changes, the view reads the visible lines again and shapes only those whose text differs.
+- Display widths come from the `unicode-width` crate, per char. An emoji joined from several counts each of them.
