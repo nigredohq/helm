@@ -1,4 +1,4 @@
-# 0030. The view follows every change, and a page is whole lines
+# 0038. The view follows every change, and a page is whole lines
 
 - Status: Accepted
 - Date: 2026-12-22
