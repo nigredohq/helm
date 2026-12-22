@@ -38,7 +38,6 @@ fn piece(line: usize, range: std::ops::Range<usize>, cursor: Option<usize>) -> S
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn visible_lines_at_the_top_middle_and_end_of_the_fixture() {
     let lines = Buffer::from(lines_10k().as_str()).len_lines();
     // The text ends in LF, so it has an empty last line.
@@ -52,14 +51,12 @@ fn visible_lines_at_the_top_middle_and_end_of_the_fixture() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_viewport_taller_than_the_text_shows_every_line() {
     assert_eq!(visible_lines(LINE_HEIGHT, VIEWPORT, at(0, 0.0), 3), 0..3);
     assert_eq!(visible_lines(LINE_HEIGHT, VIEWPORT, at(0, 0.0), 1), 0..1);
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_partly_visible_row_counts_as_visible() {
     let visible = |height, scroll| visible_lines(LINE_HEIGHT, height, scroll, 1000);
     assert_eq!(visible(VIEWPORT + 1.0, at(0, 0.0)), 0..61);
@@ -71,7 +68,6 @@ fn a_partly_visible_row_counts_as_visible() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn display_columns_of_plain_and_wide_characters() {
     assert_eq!(display_column("abc", 0, TAB), 0);
     assert_eq!(display_column("abc", 2, TAB), 2);
@@ -91,7 +87,6 @@ fn display_columns_of_plain_and_wide_characters() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_tab_runs_to_the_next_stop() {
     for (before, stop) in [("", 4), ("a", 4), ("ab", 4), ("abc", 4), ("abcd", 8)] {
         let line = format!("{before}\tx");
@@ -107,7 +102,6 @@ fn a_tab_runs_to_the_next_stop() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_display_column_inside_a_wide_character_or_tab_gives_the_byte_before_it() {
     // Columns: a 0, 中 1 and 2, b 3, 😀 4 and 5, c 6.
     let line = "a中b😀c";
@@ -122,7 +116,6 @@ fn a_display_column_inside_a_wide_character_or_tab_gives_the_byte_before_it() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn columns_stop_before_the_line_break() {
     for line in ["ab", "ab\n", "ab\r\n", "ab\r"] {
         assert_eq!(display_column(line, line.len(), TAB), 2, "{line:?}");
@@ -132,7 +125,6 @@ fn columns_stop_before_the_line_break() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_selection_across_lf_lines_has_a_piece_on_each() {
     assert_eq!(
         pieces("one\ntwo\nthree", &[(1, 9)], 0..3),
@@ -145,7 +137,6 @@ fn a_selection_across_lf_lines_has_a_piece_on_each() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_selection_never_holds_half_a_crlf() {
     let text = "ab\r\ncd\r\n";
     // The whole CRLF.
@@ -166,7 +157,6 @@ fn a_selection_never_holds_half_a_crlf() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_selection_can_end_on_the_empty_last_line() {
     assert_eq!(
         pieces("ab\ncd\n", &[(3, 6)], 0..3),
@@ -177,7 +167,6 @@ fn a_selection_can_end_on_the_empty_last_line() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn a_backwards_selection_has_its_cursor_at_its_start() {
     assert_eq!(
         pieces("one\ntwo\nthree", &[(9, 1)], 0..3),
@@ -190,7 +179,6 @@ fn a_backwards_selection_has_its_cursor_at_its_start() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn several_selections_on_one_line_and_over_several() {
     assert_eq!(
         pieces("one two three", &[(0, 3), (4, 7), (13, 8)], 0..1),
@@ -214,7 +202,6 @@ fn several_selections_on_one_line_and_over_several() {
 }
 
 #[test]
-#[ignore = "T-204: not implemented yet"]
 fn only_the_visible_part_of_a_selection_has_pieces() {
     let text = "one\ntwo\nthree\nfour";
     // Wholly above, wholly below, and both.

@@ -18,6 +18,7 @@ use std::ops::Range;
 
 use helm_editor::Selections;
 use helm_text::{TextBuffer, TextError};
+use unicode_width::UnicodeWidthChar;
 
 /// Height of one line in points, until settings bring fonts (ST-1).
 pub const LINE_HEIGHT: f32 = 20.0;
@@ -56,8 +57,13 @@ pub fn visible_lines(
     scroll: ScrollPosition,
     len_lines: usize,
 ) -> Range<usize> {
-    let _ = (line_height, viewport_height, scroll, len_lines);
-    todo!("T-204")
+    let rows = if viewport_height > 0.0 {
+        ((scroll.offset + viewport_height) / line_height).ceil() as usize
+    } else {
+        0
+    };
+    let first = scroll.line.min(len_lines);
+    first..(first + rows).min(len_lines)
 }
 
 /// The display column where the character at byte column `byte` of `line`
@@ -67,8 +73,14 @@ pub fn visible_lines(
 /// character's column, and one past the text gives the end of the text before
 /// the line break.
 pub fn display_column(line: &str, byte: usize, tab_width: usize) -> usize {
-    let _ = (line, byte, tab_width);
-    todo!("T-204")
+    let mut column = 0;
+    for (start, char) in without_line_break(line).char_indices() {
+        if start + char.len_utf8() > byte {
+            break;
+        }
+        column += char_width(char, column, tab_width);
+    }
+    column
 }
 
 /// The byte column of the character that covers display column `column` of
@@ -78,8 +90,15 @@ pub fn display_column(line: &str, byte: usize, tab_width: usize) -> usize {
 /// character starts. One past the text gives the end of the text before the
 /// line break.
 pub fn byte_column(line: &str, column: usize, tab_width: usize) -> usize {
-    let _ = (line, column, tab_width);
-    todo!("T-204")
+    let text = without_line_break(line);
+    let mut end = 0;
+    for (start, char) in text.char_indices() {
+        end += char_width(char, end, tab_width);
+        if end > column {
+            return start;
+        }
+    }
+    text.len()
 }
 
 /// The pieces of `selections` on the lines in `visible`, by selection and
@@ -97,6 +116,67 @@ pub fn selection_pieces(
     selections: &Selections,
     visible: Range<usize>,
 ) -> Result<Vec<SelectionPiece>, TextError> {
-    let _ = (buffer, selections, visible);
-    todo!("T-204")
+    let len_lines = buffer.len_lines();
+    let visible = visible.start..visible.end.min(len_lines);
+    if visible.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Where `line` ends, its line break included. The last line has no end,
+    // so a selection past the text is looked up and gives an error.
+    let line_end = |line| match line + 1 {
+        next if next < len_lines => buffer.line_to_byte(next),
+        _ => Ok(usize::MAX),
+    };
+
+    // Selections are sorted and don't overlap, so their ends are sorted too.
+    let first_byte = buffer.line_to_byte(visible.start)?;
+    let end_byte = line_end(visible.end - 1)?;
+    let all = selections.as_slice();
+    let from = all.partition_point(|selection| selection.end() < first_byte);
+    let to = all.partition_point(|selection| selection.start() < end_byte);
+
+    let mut pieces = Vec::new();
+    for selection in &all[from..to] {
+        let start = before_crlf(buffer, selection.start())?;
+        let end = before_crlf(buffer, selection.end())?;
+        let (first, last) = (buffer.byte_to_line(start)?, buffer.byte_to_line(end)?);
+        let (head, head_line) = if selection.is_reversed() {
+            (start, first)
+        } else {
+            (end, last)
+        };
+        for line in first.max(visible.start)..(last + 1).min(visible.end) {
+            let line_start = buffer.line_to_byte(line)?;
+            pieces.push(SelectionPiece {
+                line,
+                range: start.max(line_start) - line_start..end.min(line_end(line)?) - line_start,
+                cursor: (line == head_line).then(|| head - line_start),
+            });
+        }
+    }
+    Ok(pieces)
+}
+
+/// `line` without the line break it may end in. A line holds no other break.
+pub(crate) fn without_line_break(line: &str) -> &str {
+    line.trim_end_matches(['\r', '\n'])
+}
+
+/// How many display columns `char` takes when it starts at `column`.
+pub(crate) fn char_width(char: char, column: usize, tab_width: usize) -> usize {
+    match char {
+        '\t' => tab_width - column % tab_width,
+        // Control characters have no width of their own. They take one.
+        _ => char.width().unwrap_or(1),
+    }
+}
+
+/// `byte`, or the byte before it if `byte` is between a CR and its LF.
+fn before_crlf(buffer: &impl TextBuffer, byte: usize) -> Result<usize, TextError> {
+    let is = |at: usize, want: u8| {
+        let (chunk, start) = buffer.chunk_at(at)?;
+        Ok(chunk.as_bytes().get(at - start) == Some(&want))
+    };
+    let splits = byte > 0 && is(byte, b'\n')? && is(byte - 1, b'\r')?;
+    Ok(if splits { byte - 1 } else { byte })
 }
