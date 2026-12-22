@@ -12,14 +12,15 @@ use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 pub(crate) fn run(options: RunOptions) {
     Application::new().run(move |cx| {
-        open_window(cx, options);
+        open_window(cx, "", options);
         cx.on_window_closed(|cx| cx.quit()).detach();
         cx.activate(true);
     });
 }
 
-/// Opens the same window in the native app and the GPUI test platform.
-pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<RootView> {
+/// Opens the same window in the native app and the GPUI test platform, on a
+/// buffer holding `text`. The app's is empty until T-207 loads files.
+pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> WindowHandle<RootView> {
     let (width, height) = DEFAULT_WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     cx.open_window(
@@ -29,7 +30,7 @@ pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<Roo
         },
         |window, cx| {
             window.set_window_title(WINDOW_TITLE);
-            let editor = cx.new(|_| empty_editor());
+            let editor = cx.new(|_| editor_view(text));
             cx.new(|_| RootView {
                 editor,
                 exit_after_first_frame: options.exit_after_first_frame,
@@ -41,10 +42,10 @@ pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<Roo
     .expect("failed to open the Helm window")
 }
 
-/// A view of an empty buffer with one cursor, until T-207 loads files.
-fn empty_editor() -> EditorView<Snapshot> {
+/// A view of a buffer holding `text`, with one cursor at its start.
+fn editor_view(text: &str) -> EditorView<Snapshot> {
     let mut set = BufferSet::new();
-    let id = set.add(Buffer::new());
+    let id = set.add(Buffer::from(text));
     let snapshot = set.snapshot(id).expect("just added");
     let version = snapshot.version();
     EditorView::new(snapshot, version, Selections::single(Selection::cursor(0)))

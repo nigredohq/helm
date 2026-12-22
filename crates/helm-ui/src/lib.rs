@@ -50,6 +50,9 @@ mod app;
 #[cfg(target_os = "macos")]
 mod editor_view;
 
+#[cfg(target_os = "macos")]
+mod input;
+
 #[cfg(all(target_os = "macos", feature = "test-support"))]
 #[doc(hidden)]
 pub mod test_support;
