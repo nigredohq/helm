@@ -27,6 +27,7 @@ The v1 user is Khakha: a developer on macOS who writes TS, JS, Go and Rust, work
 | ED-7 | Must | Line endings (LF and CRLF) and UTF-8 with or without BOM are preserved on save | An open-save round trip leaves file bytes unchanged |
 | ED-8 | Must | macOS text input: IME composition, dead keys, emoji picker | Manual checklist for Japanese IME, dead-key accents and emoji |
 | ED-9 | Should | Structural selection: expand and shrink by syntax node | Works in all four languages |
+| ED-10 | Must | Find in the open file (`cmd-f`) with regex, case and whole-word options; every match is highlighted, and next and previous move between them | Tests: each option finds the expected matches in a fixture file, and next and previous select the right one |
 
 ### Files and project (FP)
 
@@ -82,6 +83,7 @@ The v1 user is Khakha: a developer on macOS who writes TS, JS, Go and Rust, work
 | ST-1 | Must | One TOML settings file and one keybindings file, reloaded on save | Invalid TOML shows an error and keeps the last good settings |
 | ST-2 | Must | Light and dark themes that follow macOS appearance | Switches live |
 | ST-3 | Must | Command palette listing every command with its key binding | Every command in this PRD is in it |
+| ST-4 | Should | Two window layouts, framed (the default) and docked, chosen in settings or from the command palette | The switch applies to the open window without a restart |
 
 ## Non-functional requirements
 
@@ -129,6 +131,7 @@ Helm talks to agents only through the [Agent Client Protocol](https://agentclien
 - Linux and Windows builds (Linux is the first port after v1)
 - Debugger, remote development, real-time collaboration
 - Screen reader support
+- Replace in the open file
 - Agent benchmarking (a future add-on with its own design)
 - A settings UI, a theme marketplace, or languages beyond those in SY-1 and SY-2
 - Model calls made by Helm itself
