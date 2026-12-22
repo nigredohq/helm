@@ -23,7 +23,7 @@ T-207 asks before it discards a modified buffer. Its spec named a native macOS s
 - The prompt matches the rest of the window in dark and light.
 - `helm-ui` has to handle the keys and block typing, which a native sheet does for free.
 - T-207's tests can drive the prompt with key presses, as they drive the editor.
-- VoiceOver support for the prompt stays open. A native sheet has it built in, and T-207's spec doesn't mention it.
+- The prompt has no VoiceOver support, which a native sheet has built in. Khakha chose "VoiceOver as a later task". That fits v1's scope, which leaves out screen reader support ([ADR 0009](0009-v1-scope-and-non-goals.md)).
 
 ## Sources
 
