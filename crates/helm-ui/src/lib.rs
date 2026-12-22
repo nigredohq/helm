@@ -36,6 +36,14 @@
 //! input method is composing. The input context can keep the key, and otherwise
 //! the handler gets it. T-208 builds on that order.
 //!
+//! # Scrolling (T-206)
+//!
+//! [`layout::ScrollPosition`] holds where the view is scrolled to and where
+//! it stops. The wheel and the trackpad move the view and leave the cursors.
+//! After a key that changed the text or the selections, the view scrolls just
+//! enough to show the primary cursor. Page Up and Page Down are `helm-ui`'s
+//! own commands, because `helm-editor` doesn't know the viewport's height.
+//!
 //! # The first-frame callback
 //!
 //! With [`RunOptions::exit_after_first_frame`] set, the root view uses GPUI

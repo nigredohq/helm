@@ -1,11 +1,12 @@
 //! The editor view: draws the visible lines of one buffer, with its cursors
-//! and selections (T-204).
+//! and selections (T-204), and scrolls (T-206).
 
 use std::collections::HashMap;
 
 use gpui::{
-    App, Bounds, Context, IntoElement, Pixels, Render, ShapedLine, Styled, TextRun, Window, canvas,
-    fill, font, point, px, rgb, size,
+    App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render,
+    ScrollWheelEvent, ShapedLine, Styled, TextRun, Window, canvas, div, fill, font, point, px, rgb,
+    size,
 };
 use helm_editor::Selections;
 use helm_text::{TextBuffer, Version};
@@ -26,7 +27,7 @@ const CURSOR_WIDTH: f32 = 2.0;
 /// How far a selection that takes in a line break runs past the text.
 const LINE_BREAK_WIDTH: f32 = 8.0;
 
-/// Draws one buffer. It reads and doesn't take input.
+/// Draws one buffer. The only input it takes is the scroll wheel.
 ///
 /// It keeps the shaped lines it drew last. A frame shapes only the visible
 /// lines that weren't drawn last time or whose text has changed since.
@@ -35,6 +36,8 @@ pub struct EditorView<B> {
     version: Version,
     selections: Selections,
     scroll: ScrollPosition,
+    /// The viewport's height in points when the view was last drawn.
+    height: f32,
     /// The lines of the last frame, by line index.
     lines: HashMap<usize, Line>,
     /// The version `lines` was last checked against.
@@ -60,6 +63,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             version,
             selections,
             scroll: ScrollPosition::default(),
+            height: 0.0,
             lines: HashMap::new(),
             lines_version: version,
             #[cfg(feature = "test-support")]
@@ -93,6 +97,48 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         cx.notify();
     }
 
+    /// Where the view is scrolled to.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn scroll(&self) -> ScrollPosition {
+        self.scroll
+    }
+
+    /// How many whole lines fit in the viewport, and at least one.
+    pub(crate) fn page(&self) -> usize {
+        ((self.height / LINE_HEIGHT) as usize).max(1)
+    }
+
+    /// Scrolls `delta` points towards the end of the text, as far as the
+    /// text goes.
+    pub(crate) fn scroll_by(&mut self, delta: f32, cx: &mut Context<Self>) {
+        let len_lines = self.buffer.len_lines();
+        let scroll = self
+            .scroll
+            .scroll_by(delta, LINE_HEIGHT, self.height, len_lines);
+        if scroll != self.scroll {
+            self.set_scroll(scroll, cx);
+        }
+    }
+
+    /// Scrolls the primary cursor into view if it isn't.
+    pub(crate) fn show_cursor(&mut self, cx: &mut Context<Self>) {
+        let line = self
+            .buffer
+            .byte_to_line(self.selections.primary().head)
+            .expect("the selections are in the buffer's text");
+        let len_lines = self.buffer.len_lines();
+        let scroll = self
+            .scroll
+            .show_line(line, LINE_HEIGHT, self.height, len_lines);
+        self.set_scroll(scroll, cx);
+    }
+
+    fn scroll_wheel(&mut self, event: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+        // A positive delta moves the text down, towards its start.
+        let delta = event.delta.pixel_delta(px(LINE_HEIGHT)).y;
+        self.scroll_by(-f32::from(delta), cx);
+    }
+
     /// The lines shaped since the last call, in the order they were shaped.
     #[cfg(feature = "test-support")]
     pub fn take_shaped_lines(&mut self) -> Vec<usize> {
@@ -100,8 +146,13 @@ impl<B: TextBuffer + 'static> EditorView<B> {
     }
 
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let height = f32::from(bounds.size.height);
-        let visible = visible_lines(LINE_HEIGHT, height, self.scroll, self.buffer.len_lines());
+        let len_lines = self.buffer.len_lines();
+        self.height = f32::from(bounds.size.height);
+        // The window's height or the text may have changed since the scroll.
+        self.scroll = self
+            .scroll
+            .scroll_by(0.0, LINE_HEIGHT, self.height, len_lines);
+        let visible = visible_lines(LINE_HEIGHT, self.height, self.scroll, len_lines);
 
         self.lines.retain(|line, _| visible.contains(line));
         let changed = self.version != self.lines_version;
@@ -122,9 +173,13 @@ impl<B: TextBuffer + 'static> EditorView<B> {
 
         let pieces = selection_pieces(&self.buffer, &self.selections, visible.clone())
             .expect("the selections are in the buffer's text");
+        // GPUI draws glyphs at whole device pixels and quads anywhere, so
+        // this keeps cursors and selections sharp and level with the text.
+        let scale = window.scale_factor();
+        let offset = (self.scroll.offset * scale).floor() / scale;
         let top = |line: usize| {
             let rows = (line - self.scroll.line) as f32;
-            bounds.top() + px(rows * LINE_HEIGHT - self.scroll.offset)
+            bounds.top() + px(rows * LINE_HEIGHT - offset)
         };
         let bar = |line: usize, x: Pixels, width: Pixels, color: u32| {
             let origin = point(bounds.left() + x, top(line));
@@ -167,13 +222,18 @@ impl<B: TextBuffer + 'static> EditorView<B> {
 impl<B: TextBuffer + 'static> Render for EditorView<B> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
-        canvas(
-            |_, _, _| {},
-            move |bounds, _, window, cx| {
-                view.update(cx, |view, cx| view.paint(bounds, window, cx));
-            },
-        )
-        .size_full()
+        div()
+            .size_full()
+            .on_scroll_wheel(cx.listener(Self::scroll_wheel))
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, cx| {
+                        view.update(cx, |view, cx| view.paint(bounds, window, cx));
+                    },
+                )
+                .size_full(),
+            )
     }
 }
 

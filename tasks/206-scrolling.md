@@ -54,4 +54,7 @@ NF-2's frame time is measured in T-213. The spike gives no frame-time number to 
 
 ## Open questions for Khakha
 
-none
+1. **One PR or two, and does implementation wait for approval of the spec commit?** ADR 0025 replaces this file's "own spec PR": one draft PR whose first commit is the spec. Answered 22 December 2026: Khakha approved the plan and picked "Go straight through", so for T-206 only, implementation doesn't wait for approval of that commit.
+2. **How many lines is a page when the viewport isn't a whole number of lines?** Answered 22 December 2026: Khakha picked "Whole lines that fit", and at least 1. The view scrolls by the same number of lines, so the cursor keeps its row on the screen.
+3. **Does a cursor line that an edge cuts off count as visible?** Answered 22 December 2026: Khakha picked "Counts as outside".
+4. **When does the view scroll back to a cursor that the trackpad scrolled out of view?** Answered 22 December 2026: Khakha picked "Any text or cursor change", so forward delete scrolls back even though the head doesn't move. [ADR 0038](../docs/adr/0038-scrolling-follows-every-change-in-whole-line-pages.md) records answers 2 to 4.
