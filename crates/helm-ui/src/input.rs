@@ -32,17 +32,20 @@ pub fn key_event(keystroke: &gpui::Keystroke, capslock: bool) -> Option<KeyEvent
         .key_char
         .as_ref()
         .filter(|text| matches!(key, Key::Char(_)) && !text.is_empty())
-        .map(|text| {
-            let upper = text.to_uppercase();
-            // Caps Lock leaves ß alone, whose uppercase is two letters.
-            if capslock && upper.chars().count() == text.chars().count() {
-                upper
-            } else {
-                text.clone()
-            }
-        });
+        .map(|text| if capslock { caps(text) } else { text.clone() });
     Some(KeyEvent {
         keystroke: Keystroke::new(key, modifiers),
         text,
     })
+}
+
+/// `text` with Caps Lock on. It leaves ß alone, whose uppercase is two
+/// letters.
+fn caps(text: &str) -> String {
+    let upper = text.to_uppercase();
+    if upper.chars().count() == text.chars().count() {
+        upper
+    } else {
+        text.to_owned()
+    }
 }

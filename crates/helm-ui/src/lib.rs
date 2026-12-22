@@ -30,9 +30,11 @@
 //! there, so the platform doesn't insert its text a second time. Losing the
 //! window's focus drops a half-typed chord.
 //!
-//! GPUI 0.2.2 calls the key-down handler first for a key that types text. A
-//! key with no text, such as an arrow or Cmd+Z, goes to macOS's input context
-//! first, which hands it back to the handler. T-208 builds on that order.
+//! GPUI 0.2.2 calls the key-down handler first for a key that types text, and
+//! for any key with Ctrl or Fn. Another key with no text, such as an arrow or
+//! Cmd+Z, goes to macOS's input context first. So does every key while an
+//! input method is composing. The input context can keep the key, and otherwise
+//! the handler gets it. T-208 builds on that order.
 //!
 //! # The first-frame callback
 //!
