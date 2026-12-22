@@ -10,6 +10,7 @@ use crate::RunOptions;
 pub use crate::app::RootView;
 pub use crate::editor_view::EditorView;
 pub use crate::input::key_event;
+use crate::layout::ScrollPosition;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
 pub fn open_window(cx: &mut gpui::App, options: RunOptions) -> gpui::WindowHandle<RootView> {
@@ -38,6 +39,12 @@ pub fn text(view: &RootView) -> String {
 /// The selections of the window's editor.
 pub fn selections(view: &RootView) -> &Selections {
     view.editor.selections()
+}
+
+/// Where the window's editor view is scrolled to.
+pub fn scroll(view: &RootView, cx: &gpui::App) -> ScrollPosition {
+    let _ = (view, cx);
+    todo!("T-206")
 }
 
 /// The key state of the window's editor.

@@ -36,6 +36,46 @@ pub struct ScrollPosition {
     pub offset: f32,
 }
 
+impl ScrollPosition {
+    /// This position moved `delta` points towards the end of the text, or
+    /// towards its start when `delta` is negative (T-206).
+    ///
+    /// It stops with the first line at the top of the viewport and the last
+    /// line at the bottom. A text shorter than the viewport stays at the top.
+    /// Fractions of a point are kept, so small deltas add up. A `delta` of
+    /// zero only applies the stops, as a resize or an edit needs.
+    #[must_use]
+    pub fn scroll_by(
+        self,
+        delta: f32,
+        line_height: f32,
+        viewport_height: f32,
+        len_lines: usize,
+    ) -> Self {
+        let _ = (delta, line_height, viewport_height, len_lines);
+        todo!("T-206")
+    }
+
+    /// This position moved as little as puts `line` one line inside the edge
+    /// it is past (T-206).
+    ///
+    /// A line that is all inside the viewport moves nothing. One an edge cuts
+    /// off counts as outside. It stops where [`scroll_by`](Self::scroll_by)
+    /// does. In a viewport with no room for a line on each side, `line` goes
+    /// in the middle, and in one shorter than a line, at the top.
+    #[must_use]
+    pub fn show_line(
+        self,
+        line: usize,
+        line_height: f32,
+        viewport_height: f32,
+        len_lines: usize,
+    ) -> Self {
+        let _ = (line, line_height, viewport_height, len_lines);
+        todo!("T-206")
+    }
+}
+
 /// The part of one selection that is on one line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectionPiece {
