@@ -30,6 +30,10 @@ toml = { version = "=1.2.3", default-features = false, features = ["std", "serde
 [dev-dependencies]
 # Plots off: CI only needs the numbers, and plotters pulls in a large tree.
 criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
+# T-204: the ui_layout benchmarks measure helm-ui's layout on helm-project's
+# shared 10,000-line text.
+helm-project = { path = "../helm-project" }
+helm-ui = { path = "../helm-ui" }
 [[bench]]
 name = "text"
 harness = false
@@ -72,4 +76,8 @@ harness = false
 
 [[bench]]
 name = "typing"
+harness = false
+
+[[bench]]
+name = "ui_layout"
 harness = false

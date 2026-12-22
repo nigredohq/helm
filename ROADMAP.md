@@ -1,6 +1,6 @@
 # Roadmap
 
-Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file is the one place that says where things stand, as of 19 December 2026, and what comes next. README.md and docs/plan.md link here instead of keeping their own status.
+Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file is the one place that says where things stand, as of 22 December 2026, and what comes next. README.md and docs/plan.md link here instead of keeping their own status.
 
 ## Phases
 
@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- | --- |
 | 0. Foundations | CI runs tests, clippy and benches, and fails a deliberately bad PR | Done |
 | 1. Headless core | Property tests pass; rope microbenchmark baseline recorded | Done, gate passed 8 December 2026 |
-| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | In progress. T-201 (PR #74) and T-202 (PR #73) are merged |
+| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | In progress. T-201 (PR #74), T-202 (PR #73) and T-204 (PR #85) are merged |
 | 3. Syntax | Re-parsing a 10 MB file never stalls typing | Not started |
 | 4. Project | A 100 MB file opens in under 1 s; outside writes keep unsaved edits | Not started |
 | 5. Language servers | Khakha edits a real repo in each language; server memory is tracked | Not started |
@@ -53,7 +53,7 @@ These touch only `helm-editor`, so they can run alongside Phase 2's work, one at
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-T-201 (PR #74) and T-202 (PR #73) are merged: Helm opens an empty window, and `helm-project` loads and saves files. The next task is T-204, the editor view. Arrows point from a task to the tasks that wait for it.
+T-201 (PR #74), T-202 (PR #73) and T-204 (PR #85) are merged: Helm opens a window that draws the editor view on an empty buffer, and `helm-project` loads and saves files. The next task is T-205, keyboard input. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB

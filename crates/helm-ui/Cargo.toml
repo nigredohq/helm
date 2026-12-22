@@ -17,12 +17,15 @@ workspace = true
 test-support = ["gpui/test-support"]
 
 [dependencies]
+helm-text = { path = "../helm-text" }
 helm-editor = { path = "../helm-editor" }
 helm-syntax = { path = "../helm-syntax" }
 helm-lsp = { path = "../helm-lsp" }
 helm-project = { path = "../helm-project" }
 helm-terminal = { path = "../helm-terminal" }
 helm-agent = { path = "../helm-agent" }
+# T-204: how many columns a character takes. gpui already builds it.
+unicode-width = "=0.2.3"
 
 # T-201: GPUI is macOS-only, so the Linux build of helm-ui has no GPUI in it.
 # `runtime_shaders` compiles the Metal shaders when the app starts, so the

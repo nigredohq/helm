@@ -6,6 +6,7 @@
 
 use crate::RunOptions;
 pub use crate::app::RootView;
+pub use crate::editor_view::EditorView;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
 pub fn open_window(cx: &mut gpui::App, options: RunOptions) -> gpui::WindowHandle<RootView> {

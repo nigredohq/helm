@@ -1,0 +1,182 @@
+//! The editor view's layout: which lines show, where a byte sits in a line,
+//! and what each selection covers on each line (T-204).
+//!
+//! Nothing here names a GPUI type, so it builds and tests on every platform,
+//! and `helm-bench` measures it. Every function works on the visible lines
+//! or on one line. None reads the whole text.
+//!
+//! # Columns
+//!
+//! A byte column counts bytes from the start of a line. A display column
+//! counts character cells: a tab runs to the next multiple of the tab width,
+//! an East Asian wide character or an emoji takes two cells, a combining mark
+//! takes none, and any other character takes one. Widths are per `char`, so
+//! an emoji made of several joined together counts each of them. A line break
+//! takes no cells.
+
+use std::ops::Range;
+
+use helm_editor::Selections;
+use helm_text::{TextBuffer, TextError};
+use unicode_width::UnicodeWidthChar;
+
+/// Height of one line in points, until settings bring fonts (ST-1).
+pub const LINE_HEIGHT: f32 = 20.0;
+
+/// Display columns between tab stops, until settings bring it (ST-1).
+pub const TAB_WIDTH: usize = 4;
+
+/// Where the view is scrolled to.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollPosition {
+    /// The line at the top of the viewport, from zero.
+    pub line: usize,
+    /// How many points of that line are above the viewport. At least zero
+    /// and less than the line height.
+    pub offset: f32,
+}
+
+/// The part of one selection that is on one line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectionPiece {
+    /// The line, from zero.
+    pub line: usize,
+    /// The selected byte columns of that line. The range takes in the line
+    /// break when the selection runs past it. It never holds half a CRLF: an
+    /// end between the CR and the LF counts as before the CR.
+    pub range: Range<usize>,
+    /// The cursor's byte column, if the selection's head is on this line.
+    pub cursor: Option<usize>,
+}
+
+/// The lines with any part inside the viewport, for a text of `len_lines`
+/// lines. Empty when the viewport has no height or `scroll` is past the text.
+pub fn visible_lines(
+    line_height: f32,
+    viewport_height: f32,
+    scroll: ScrollPosition,
+    len_lines: usize,
+) -> Range<usize> {
+    let rows = if viewport_height > 0.0 {
+        ((scroll.offset + viewport_height) / line_height).ceil() as usize
+    } else {
+        0
+    };
+    let first = scroll.line.min(len_lines);
+    first..(first + rows).min(len_lines)
+}
+
+/// The display column where the character at byte column `byte` of `line`
+/// starts.
+///
+/// `line` may end in a line break. A `byte` inside a character gives that
+/// character's column, and one past the text gives the end of the text before
+/// the line break.
+pub fn display_column(line: &str, byte: usize, tab_width: usize) -> usize {
+    let mut column = 0;
+    for (start, char) in without_line_break(line).char_indices() {
+        if start + char.len_utf8() > byte {
+            break;
+        }
+        column += char_width(char, column, tab_width);
+    }
+    column
+}
+
+/// The byte column of the character that covers display column `column` of
+/// `line`.
+///
+/// A column inside a tab or a wide character gives the byte where that
+/// character starts. One past the text gives the end of the text before the
+/// line break.
+pub fn byte_column(line: &str, column: usize, tab_width: usize) -> usize {
+    let text = without_line_break(line);
+    let mut end = 0;
+    for (start, char) in text.char_indices() {
+        end += char_width(char, end, tab_width);
+        if end > column {
+            return start;
+        }
+    }
+    text.len()
+}
+
+/// The pieces of `selections` on the lines in `visible`, by selection and
+/// then by line.
+///
+/// A selection has a piece on every visible line from its start to its end,
+/// the end's line included. So a cursor has one piece with an empty range,
+/// and a selection that ends at the start of a line has an empty piece there.
+/// A selection outside `visible` has none and costs no text lookup.
+///
+/// Errors as [`TextBuffer::byte_to_line`] does if a selection it looks up
+/// isn't in the text.
+pub fn selection_pieces(
+    buffer: &impl TextBuffer,
+    selections: &Selections,
+    visible: Range<usize>,
+) -> Result<Vec<SelectionPiece>, TextError> {
+    let len_lines = buffer.len_lines();
+    let visible = visible.start..visible.end.min(len_lines);
+    if visible.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Where `line` ends, its line break included. The last line has no end,
+    // so a selection past the text is looked up and gives an error.
+    let line_end = |line| match line + 1 {
+        next if next < len_lines => buffer.line_to_byte(next),
+        _ => Ok(usize::MAX),
+    };
+
+    // Selections are sorted and don't overlap, so their ends are sorted too.
+    let first_byte = buffer.line_to_byte(visible.start)?;
+    let end_byte = line_end(visible.end - 1)?;
+    let all = selections.as_slice();
+    let from = all.partition_point(|selection| selection.end() < first_byte);
+    let to = all.partition_point(|selection| selection.start() < end_byte);
+
+    let mut pieces = Vec::new();
+    for selection in &all[from..to] {
+        let start = before_crlf(buffer, selection.start())?;
+        let end = before_crlf(buffer, selection.end())?;
+        let (first, last) = (buffer.byte_to_line(start)?, buffer.byte_to_line(end)?);
+        let (head, head_line) = if selection.is_reversed() {
+            (start, first)
+        } else {
+            (end, last)
+        };
+        for line in first.max(visible.start)..(last + 1).min(visible.end) {
+            let line_start = buffer.line_to_byte(line)?;
+            pieces.push(SelectionPiece {
+                line,
+                range: start.max(line_start) - line_start..end.min(line_end(line)?) - line_start,
+                cursor: (line == head_line).then(|| head - line_start),
+            });
+        }
+    }
+    Ok(pieces)
+}
+
+/// `line` without the line break it may end in. A line holds no other break.
+pub(crate) fn without_line_break(line: &str) -> &str {
+    line.trim_end_matches(['\r', '\n'])
+}
+
+/// How many display columns `char` takes when it starts at `column`.
+pub(crate) fn char_width(char: char, column: usize, tab_width: usize) -> usize {
+    match char {
+        '\t' => tab_width - column % tab_width,
+        // Control characters have no width of their own. They take one.
+        _ => char.width().unwrap_or(1),
+    }
+}
+
+/// `byte`, or the byte before it if `byte` is between a CR and its LF.
+fn before_crlf(buffer: &impl TextBuffer, byte: usize) -> Result<usize, TextError> {
+    let is = |at: usize, want: u8| {
+        let (chunk, start) = buffer.chunk_at(at)?;
+        Ok(chunk.as_bytes().get(at - start) == Some(&want))
+    };
+    let splits = byte > 0 && is(byte, b'\n')? && is(byte - 1, b'\r')?;
+    Ok(if splits { byte - 1 } else { byte })
+}
