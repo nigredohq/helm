@@ -22,7 +22,6 @@ fn show(from: ScrollPosition, line: usize) -> ScrollPosition {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn deltas_move_the_line_and_the_offset() {
     assert_eq!(by(at(0, 0.0), 5.0), at(0, 5.0));
     assert_eq!(by(at(0, 5.0), 15.0), at(1, 0.0));
@@ -33,7 +32,6 @@ fn deltas_move_the_line_and_the_offset() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn deltas_smaller_than_a_pixel_add_up() {
     let mut scroll = at(3, 0.0);
     for _ in 0..100 {
@@ -47,7 +45,6 @@ fn deltas_smaller_than_a_pixel_add_up() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn the_offset_stays_below_the_line_height() {
     // Too small to change an f32 offset of 20, so it must not round to one.
     let scroll = by(at(5, 0.0), -1e-9);
@@ -55,14 +52,12 @@ fn the_offset_stays_below_the_line_height() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn the_first_line_stops_at_the_top() {
     assert_eq!(by(at(0, 5.0), -6.0), at(0, 0.0));
     assert_eq!(by(at(50, 0.0), -1e6), at(0, 0.0));
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn the_last_line_stops_at_the_bottom() {
     assert_eq!(by(at(LAST_TOP - 1, 15.0), 6.0), at(LAST_TOP, 0.0));
     assert_eq!(by(at(0, 0.0), 1e9), at(LAST_TOP, 0.0));
@@ -72,7 +67,6 @@ fn the_last_line_stops_at_the_bottom() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_text_no_taller_than_the_viewport_never_scrolls() {
     for lines in [1, 3, 60] {
         for delta in [-50.0, 0.5, 1e6] {
@@ -84,7 +78,6 @@ fn a_text_no_taller_than_the_viewport_never_scrolls() {
 
 /// A resize applies the stops with the new height and nothing else.
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_resize_keeps_the_top_line() {
     for height in [100.0, 777.0, 3000.0] {
         let scroll = at(500, 7.5).scroll_by(0.0, LINE_HEIGHT, height, LINES);
@@ -96,7 +89,6 @@ fn a_resize_keeps_the_top_line() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_line_inside_the_viewport_does_not_scroll() {
     for line in [100, 101, 130, 158, 159] {
         assert_eq!(show(at(100, 0.0), line), at(100, 0.0), "line {line}");
@@ -106,7 +98,6 @@ fn a_line_inside_the_viewport_does_not_scroll() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_line_above_goes_one_line_below_the_top() {
     assert_eq!(show(at(100, 0.0), 99), at(98, 0.0));
     assert_eq!(show(at(100, 0.0), 40), at(39, 0.0));
@@ -114,28 +105,24 @@ fn a_line_above_goes_one_line_below_the_top() {
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_line_below_goes_one_line_above_the_bottom() {
     assert_eq!(show(at(100, 0.0), 160), at(102, 0.0));
     assert_eq!(show(at(100, 0.0), 500), at(442, 0.0));
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_line_cut_off_by_an_edge_counts_as_outside() {
     assert_eq!(show(at(100, 5.0), 100), at(99, 0.0));
     assert_eq!(show(at(100, 5.0), 160), at(102, 0.0));
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn the_empty_last_line_shows_at_the_bottom() {
     assert_eq!(show(at(0, 0.0), LINES - 1), at(LAST_TOP, 0.0));
     assert_eq!(show(at(LAST_TOP, 0.0), LINES - 1), at(LAST_TOP, 0.0));
 }
 
 #[test]
-#[ignore = "T-206: not implemented yet"]
 fn a_viewport_too_short_for_the_margin_still_shows_the_line() {
     let show = |from: ScrollPosition, height| from.show_line(50, LINE_HEIGHT, height, LINES);
     // Two lines high: ten points above the line and ten below.

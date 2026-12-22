@@ -1,5 +1,6 @@
 //! The editor view's layout: which lines show, where a byte sits in a line,
-//! and what each selection covers on each line (T-204).
+//! and what each selection covers on each line (T-204), and how far the view
+//! scrolls (T-206).
 //!
 //! Nothing here names a GPUI type, so it builds and tests on every platform,
 //! and `helm-bench` measures it. Every function works on the visible lines
@@ -52,8 +53,18 @@ impl ScrollPosition {
         viewport_height: f32,
         len_lines: usize,
     ) -> Self {
-        let _ = (delta, line_height, viewport_height, len_lines);
-        todo!("T-206")
+        // Distances from the start of the text are f64, which holds a fraction
+        // of a point at any line.
+        let height = f64::from(line_height);
+        let end = len_lines as f64 * height - f64::from(viewport_height);
+        let top = self.line as f64 * height + f64::from(self.offset) + f64::from(delta);
+        let top = top.min(end).max(0.0);
+        let offset = top % height;
+        Self {
+            line: ((top - offset) / height).round() as usize,
+            // An offset just under the line height must not round up to it.
+            offset: (offset as f32).min(line_height.next_down()),
+        }
     }
 
     /// This position moved as little as puts `line` one line inside the edge
@@ -71,8 +82,20 @@ impl ScrollPosition {
         viewport_height: f32,
         len_lines: usize,
     ) -> Self {
-        let _ = (line, line_height, viewport_height, len_lines);
-        todo!("T-206")
+        // Where the line's top is in the viewport, and the lowest it can be
+        // with all of the line showing.
+        let y = (line as f64 - self.line as f64) as f32 * line_height - self.offset;
+        let lowest = viewport_height - line_height;
+        let margin = line_height.min(lowest / 2.0).max(0.0);
+        let y = if y < 0.0 || lowest < 0.0 {
+            margin
+        } else if y > lowest {
+            lowest - margin
+        } else {
+            return self;
+        };
+        let top = Self { line, offset: 0.0 };
+        top.scroll_by(-y, line_height, viewport_height, len_lines)
     }
 }
 
