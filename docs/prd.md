@@ -88,6 +88,7 @@ The v1 user is Khakha: a developer on macOS who writes TS, JS, Go and Rust, work
 | ST-6 | Should | Terminal position, below the editor (the default) or beside it, chosen in settings or from the command palette | The switch applies to the open window and keeps every terminal tab running |
 | ST-7 | Should | Terminal tabs mark a command as running, passed or failed, from a shell script Helm loads into the login shell; a setting turns the script off | With the setting off, Helm loads no script, tabs show no marks and the terminal still works |
 | ST-8 | Should | A one-page setup when no settings file exists: keys, layout, which language servers are missing, and what to open; a palette command opens it again | With no settings file, Return on the page writes one with the defaults and asks for a folder; with a settings file, Helm starts without the page |
+| ST-9 | Should | A setting turns off the error and warning messages at the end of each line (LS-2); they are on by default | With the setting off, no line shows a message, and the underlines, the hover card and the problems list still work |
 
 ## Non-functional requirements
 
