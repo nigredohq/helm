@@ -1,10 +1,13 @@
-//! The macOS app and its empty window.
+//! The macOS app and its window.
 
 use gpui::{
-    App, AppContext, Application, Bounds, Context, Empty, IntoElement, Render, Window,
+    App, AppContext, Application, Bounds, Context, Entity, IntoElement, Render, Window,
     WindowBounds, WindowHandle, WindowOptions, px, size,
 };
+use helm_editor::{Selection, Selections};
+use helm_text::{Buffer, BufferSet, Snapshot};
 
+use crate::editor_view::EditorView;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 pub(crate) fn run(options: RunOptions) {
@@ -26,7 +29,9 @@ pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<Roo
         },
         |window, cx| {
             window.set_window_title(WINDOW_TITLE);
+            let editor = cx.new(|_| empty_editor());
             cx.new(|_| RootView {
+                editor,
                 exit_after_first_frame: options.exit_after_first_frame,
                 #[cfg(feature = "test-support")]
                 frames: 0,
@@ -36,8 +41,18 @@ pub(crate) fn open_window(cx: &mut App, options: RunOptions) -> WindowHandle<Roo
     .expect("failed to open the Helm window")
 }
 
-/// The empty root leaves the platform window background visible.
+/// A view of an empty buffer with one cursor, until T-207 loads files.
+fn empty_editor() -> EditorView<Snapshot> {
+    let mut set = BufferSet::new();
+    let id = set.add(Buffer::new());
+    let snapshot = set.snapshot(id).expect("just added");
+    let version = snapshot.version();
+    EditorView::new(snapshot, version, Selections::single(Selection::cursor(0)))
+}
+
+/// The window's root: the editor view, filling it.
 pub struct RootView {
+    editor: Entity<EditorView<Snapshot>>,
     exit_after_first_frame: bool,
     #[cfg(feature = "test-support")]
     pub(crate) frames: usize,
@@ -54,6 +69,6 @@ impl Render for RootView {
             // presents it after running callbacks, so quit on the following one.
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
-        Empty
+        self.editor.clone()
     }
 }

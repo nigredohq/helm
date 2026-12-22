@@ -195,7 +195,6 @@ fn assert_visible_only(lines: &[usize], visible: &Range<usize>, what: &str) {
 }
 
 #[gpui::test]
-#[ignore = "T-204: not implemented yet"]
 fn drawing_reads_and_shapes_only_the_visible_lines(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let visible = f.visible(TOP);
@@ -206,7 +205,6 @@ fn drawing_reads_and_shapes_only_the_visible_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-204: not implemented yet"]
 fn drawing_again_with_no_change_shapes_nothing(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.take_shaped();
@@ -218,7 +216,6 @@ fn drawing_again_with_no_change_shapes_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-204: not implemented yet"]
 fn an_edit_on_one_visible_line_shapes_that_line_only(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.take_shaped();
@@ -238,7 +235,6 @@ fn an_edit_on_one_visible_line_shapes_that_line_only(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-204: not implemented yet"]
 fn scrolling_shapes_only_lines_that_come_into_view(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.take_shaped();
@@ -255,7 +251,6 @@ fn scrolling_shapes_only_lines_that_come_into_view(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-204: not implemented yet"]
 fn drawing_never_copies_the_whole_text(cx: &mut TestAppContext) {
     let f = open(cx);
     let reads = f.reads.take();

@@ -14,8 +14,14 @@
 //! # The window
 //!
 //! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
-//! size, centred on the main display, with the system window background. It
-//! draws nothing else.
+//! size, centred on the main display. It draws the editor view, on an empty
+//! buffer until T-207 loads files.
+//!
+//! # The editor view (T-204)
+//!
+//! [`layout`] works out which lines show and where text and selections go on
+//! them. It names no GPUI type, so its tests and benchmarks run on every
+//! platform. The macOS view shapes and paints what it says.
 //!
 //! # The first-frame callback
 //!
@@ -41,9 +47,7 @@ pub mod layout;
 #[cfg(target_os = "macos")]
 mod app;
 
-// Only the tests reach the view until T-204's implementation puts it in the
-// window.
-#[cfg(all(target_os = "macos", feature = "test-support"))]
+#[cfg(target_os = "macos")]
 mod editor_view;
 
 #[cfg(all(target_os = "macos", feature = "test-support"))]
