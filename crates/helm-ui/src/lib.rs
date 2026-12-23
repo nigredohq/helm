@@ -64,6 +64,7 @@ use std::error::Error;
 use std::fmt;
 
 pub mod layout;
+pub mod theme;
 
 #[cfg(target_os = "macos")]
 mod app;
