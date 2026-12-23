@@ -16,12 +16,18 @@ pub struct Theme {
 
 impl Theme {
     pub const LIGHT: Self = Self {
-        ground: 0,
-        surface: 0,
-        line: 0,
-        ink: 0,
-        selection: 0,
+        ground: 0xf4f7f8,
+        surface: 0xffffff,
+        line: 0xc9d7de,
+        ink: 0x16242c,
+        selection: 0xc9e0ec,
     };
 
-    pub const DARK: Self = Self::LIGHT;
+    pub const DARK: Self = Self {
+        ground: 0x17191b,
+        surface: 0x1c1f21,
+        line: 0x363c40,
+        ink: 0xd9dddf,
+        selection: 0x2c3f4b,
+    };
 }

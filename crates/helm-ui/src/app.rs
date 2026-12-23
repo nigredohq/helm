@@ -4,8 +4,8 @@ use std::time::Instant;
 
 use gpui::{
     App, AppContext, Application, Bounds, Context, Entity, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Render, Styled, Window, WindowBounds, WindowHandle,
-    WindowOptions, div, px, size,
+    IntoElement, KeyDownEvent, ParentElement, Render, Styled, Window, WindowAppearance,
+    WindowBounds, WindowHandle, WindowOptions, div, px, size,
 };
 use helm_editor::{Dispatcher, Editor, KeyState, Motion, Request, Resolution, Session};
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
@@ -13,6 +13,7 @@ use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 use crate::editor_view::EditorView;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::theme::Theme;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 pub(crate) fn run(options: RunOptions) {
@@ -51,6 +52,7 @@ pub struct RootView {
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
     pub(crate) view: Entity<EditorView<Snapshot>>,
+    pub(crate) theme: Theme,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -82,6 +84,11 @@ impl RootView {
             }
         })
         .detach();
+        cx.observe_window_appearance(window, |root, window, cx| {
+            root.set_appearance(window.appearance(), cx);
+        })
+        .detach();
+        let theme = theme_for(window.appearance());
 
         Self {
             keys: dispatcher.key_state(),
@@ -89,12 +96,27 @@ impl RootView {
             session: Session::new(),
             set,
             editor,
-            view: cx.new(|_| EditorView::new(snapshot, version, selections)),
+            view: cx.new(|cx| {
+                let mut view = EditorView::new(snapshot, version, selections);
+                view.set_theme(theme, cx);
+                view
+            }),
+            theme,
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
             #[cfg(feature = "test-support")]
             frames: 0,
+        }
+    }
+
+    /// Follows macOS's appearance.
+    pub(crate) fn set_appearance(&mut self, appearance: WindowAppearance, cx: &mut Context<Self>) {
+        let theme = theme_for(appearance);
+        if theme != self.theme {
+            self.theme = theme;
+            self.view.update(cx, |view, cx| view.set_theme(theme, cx));
+            cx.notify();
         }
     }
 
@@ -172,6 +194,13 @@ impl RootView {
                 view.show_cursor(cx);
             });
         }
+    }
+}
+
+fn theme_for(appearance: WindowAppearance) -> Theme {
+    match appearance {
+        WindowAppearance::Light | WindowAppearance::VibrantLight => Theme::LIGHT,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => Theme::DARK,
     }
 }
 

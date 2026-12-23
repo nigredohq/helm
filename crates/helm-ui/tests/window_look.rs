@@ -96,7 +96,6 @@ fn the_title_row_and_the_card_fill_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-214: not implemented yet"]
 fn each_appearance_gives_its_theme(cx: &mut TestAppContext) {
     let mut f = open(cx);
     assert_eq!(f.theme(), Theme::LIGHT, "the window opens as Light");
@@ -112,7 +111,6 @@ fn each_appearance_gives_its_theme(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-214: not implemented yet"]
 fn switching_shapes_the_visible_lines_once(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let visible = (f.viewport_height() / LINE_HEIGHT).ceil() as usize;
@@ -125,7 +123,6 @@ fn switching_shapes_the_visible_lines_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-214: not implemented yet"]
 fn setting_the_same_appearance_shapes_nothing(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.appear(WindowAppearance::Dark);
@@ -136,7 +133,6 @@ fn setting_the_same_appearance_shapes_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-214: not implemented yet"]
 fn switching_keeps_the_text_the_selections_and_the_scroll(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.cx.simulate_keystrokes("x down shift-right shift-right");

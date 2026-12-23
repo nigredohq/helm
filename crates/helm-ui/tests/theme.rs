@@ -3,7 +3,6 @@
 use helm_ui::theme::Theme;
 
 #[test]
-#[ignore = "T-214: not implemented yet"]
 fn the_themes_have_the_canvas_colors() {
     let light = Theme {
         ground: 0xf4f7f8,
@@ -42,7 +41,6 @@ fn contrast(a: u32, b: u32) -> f64 {
 }
 
 #[test]
-#[ignore = "T-214: not implemented yet"]
 fn text_is_readable_on_every_background() {
     for (name, theme) in [("light", Theme::LIGHT), ("dark", Theme::DARK)] {
         for (on, background) in [

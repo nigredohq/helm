@@ -15,14 +15,11 @@ use crate::layout::{
     LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, selection_pieces, visible_lines,
     without_line_break,
 };
+use crate::theme::Theme;
 
-// Fixed until settings and themes bring them (ST-1, ST-2).
+// Fixed until settings bring them (ST-1).
 const FONT_FAMILY: &str = "Menlo";
 const FONT_SIZE: f32 = 13.0;
-const BACKGROUND: u32 = 0xffffff;
-const TEXT: u32 = 0x1f2328;
-const SELECTION: u32 = 0xb4d7ff;
-const CURSOR: u32 = 0x000000;
 const CURSOR_WIDTH: f32 = 2.0;
 /// How far a selection that takes in a line break runs past the text.
 const LINE_BREAK_WIDTH: f32 = 8.0;
@@ -36,6 +33,7 @@ pub struct EditorView<B> {
     version: Version,
     selections: Selections,
     scroll: ScrollPosition,
+    theme: Theme,
     /// The viewport's height in points when the view was last drawn.
     height: f32,
     /// The lines of the last frame, by line index.
@@ -63,6 +61,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             version,
             selections,
             scroll: ScrollPosition::default(),
+            theme: Theme::LIGHT,
             height: 0.0,
             lines: HashMap::new(),
             lines_version: version,
@@ -86,6 +85,14 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         cx.notify();
     }
 
+    /// Draws with `theme` from the next frame on.
+    pub(crate) fn set_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {
+        self.theme = theme;
+        // A shaped line holds its color.
+        self.lines.clear();
+        cx.notify();
+    }
+
     /// Whether the view already has this version and these selections.
     pub(crate) fn shows(&self, version: Version, selections: &Selections) -> bool {
         self.version == version && self.selections == *selections
@@ -95,6 +102,12 @@ impl<B: TextBuffer + 'static> EditorView<B> {
     pub fn set_scroll(&mut self, scroll: ScrollPosition, cx: &mut Context<Self>) {
         self.scroll = scroll;
         cx.notify();
+    }
+
+    /// The viewport's height when the view was last drawn.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn height(&self) -> f32 {
+        self.height
     }
 
     /// Where the view is scrolled to.
@@ -166,7 +179,8 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             if kept.is_some_and(|kept| kept.text == text) {
                 continue;
             }
-            self.lines.insert(line, Line::shape(text, window));
+            self.lines
+                .insert(line, Line::shape(text, self.theme.ink, window));
             #[cfg(feature = "test-support")]
             self.shaped.push(line);
         }
@@ -189,7 +203,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             )
         };
 
-        window.paint_quad(fill(bounds, rgb(BACKGROUND)));
+        window.paint_quad(fill(bounds, rgb(self.theme.surface)));
         for piece in pieces.iter().filter(|piece| !piece.range.is_empty()) {
             let line = &self.lines[&piece.line];
             let left = line.x(piece.range.start);
@@ -197,7 +211,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             if piece.range.end > without_line_break(&line.text).len() {
                 right += px(LINE_BREAK_WIDTH);
             }
-            window.paint_quad(bar(piece.line, left, right - left, SELECTION));
+            window.paint_quad(bar(piece.line, left, right - left, self.theme.selection));
         }
         for line in visible {
             let origin = point(bounds.left(), top(line));
@@ -213,7 +227,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         for piece in &pieces {
             if let Some(cursor) = piece.cursor {
                 let x = self.lines[&piece.line].x(cursor);
-                window.paint_quad(bar(piece.line, x, px(CURSOR_WIDTH), CURSOR));
+                window.paint_quad(bar(piece.line, x, px(CURSOR_WIDTH), self.theme.ink));
             }
         }
     }
@@ -238,12 +252,12 @@ impl<B: TextBuffer + 'static> Render for EditorView<B> {
 }
 
 impl Line {
-    fn shape(text: String, window: &Window) -> Self {
+    fn shape(text: String, color: u32, window: &Window) -> Self {
         let expanded = expand_tabs(without_line_break(&text));
         let run = TextRun {
             len: expanded.len(),
             font: font(FONT_FAMILY),
-            color: rgb(TEXT).into(),
+            color: rgb(color).into(),
             background_color: None,
             underline: None,
             strikethrough: None,
