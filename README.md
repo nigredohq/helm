@@ -61,7 +61,7 @@ Every agent reads the same [AGENTS.md](AGENTS.md). [CONTRIBUTING.md](CONTRIBUTIN
 
 ## Architecture
 
-One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) draws the layers, how a keypress becomes text, the threads and processes, and how CI checks a PR.
+One Cargo workspace of ten crates. Only `helm-ui` knows a window exists, so everything below it is tested headless. Each layer depends only on the layers below it. [ARCHITECTURE.md](ARCHITECTURE.md) draws the layers, how a keypress becomes text, the threads and processes, and how CI checks a PR. [DESIGN.md](DESIGN.md) covers how Helm looks.
 
 
 
