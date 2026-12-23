@@ -14,6 +14,7 @@ fn main() -> ExitCode {
         }
         (Some(arg), None) if arg == "--exit-after-first-frame" => RunOptions {
             exit_after_first_frame: true,
+            ..RunOptions::default()
         },
         _ => {
             eprintln!("usage: helm [--version | --exit-after-first-frame]");

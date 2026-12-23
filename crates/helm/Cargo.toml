@@ -12,3 +12,7 @@ workspace = true
 
 [dependencies]
 helm-ui = { path = "../helm-ui" }
+
+[dev-dependencies]
+# T-207: temporary directories for the open tests. Already in Cargo.lock.
+tempfile = "=3.27.0"

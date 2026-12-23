@@ -2,3 +2,4 @@
 
 pub mod file;
 pub mod fixture;
+pub mod ui_thread;

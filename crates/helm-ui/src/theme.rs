@@ -11,6 +11,10 @@ pub struct Theme {
     pub line: u32,
     /// Text and cursors.
     pub ink: u32,
+    /// Secondary text.
+    pub muted: u32,
+    /// Errors and actions that lose work.
+    pub removed: u32,
     pub selection: u32,
 }
 
@@ -20,6 +24,8 @@ impl Theme {
         surface: 0xffffff,
         line: 0xc9d7de,
         ink: 0x16242c,
+        muted: 0x526773,
+        removed: 0xb3372b,
         selection: 0xc9e0ec,
     };
 
@@ -28,6 +34,8 @@ impl Theme {
         surface: 0x1c1f21,
         line: 0x363c40,
         ink: 0xd9dddf,
+        muted: 0x98a1a6,
+        removed: 0xe58377,
         selection: 0x2c3f4b,
     };
 }

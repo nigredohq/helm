@@ -15,8 +15,7 @@
 //!
 //! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
 //! size, centred on the main display. Helm draws its title row, with macOS's
-//! window buttons on top. The editor view is in a card below it, on an empty
-//! buffer until T-207 loads files.
+//! window buttons on top. The editor view is in a card below it.
 //!
 //! # The editor view (T-204)
 //!
@@ -69,6 +68,7 @@
 
 use std::error::Error;
 use std::fmt;
+use std::path::PathBuf;
 
 pub mod layout;
 pub mod theme;
@@ -93,8 +93,12 @@ pub const WINDOW_TITLE: &str = "Helm";
 pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024.0, 768.0);
 
 /// What [`run`] does. Only std and Helm types.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunOptions {
+    /// The file to open. A path that doesn't exist opens an empty buffer, and
+    /// the first save creates the file. `None` opens an empty buffer with no
+    /// file. A relative path is relative to the working directory.
+    pub path: Option<PathBuf>,
     /// Quit with exit code 0 as soon as the first frame has been drawn. NF-3's
     /// startup measurement times this. See the crate docs for the exact
     /// moment.

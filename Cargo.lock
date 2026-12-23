@@ -2604,6 +2604,7 @@ name = "helm"
 version = "0.1.0"
 dependencies = [
  "helm-ui",
+ "tempfile",
 ]
 
 [[package]]
@@ -2686,6 +2687,7 @@ dependencies = [
  "helm-terminal",
  "helm-text",
  "helm-ui",
+ "tempfile",
  "unicode-width",
 ]
 

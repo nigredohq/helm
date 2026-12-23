@@ -63,6 +63,15 @@ None new. T-202's `project/` benchmarks cover the IO, and T-213's NF-3 measureme
 1. **`:q` with one window (default: quits Helm).** T-109's `Close` closes the editor and leaves the window to `helm-ui`. With one buffer per window, closing it closes the window, and the last window quits. Keep, or leave an empty window open?
 2. **The saved point.** Does Khakha want a `helm-text` task for a saved point in the undo history before Phase 2's gate, or after? It isn't needed for the gate. The spec leaves it until after.
 
+## Khakha's answers, 23 December 2026
+
+- Khakha approved the plan with "Go straight through", so the spec commit and the implementation are in one PR with no stop between them.
+- Questions 1 and 2 above keep their defaults, and so do Part 2's.
+- When `Open` fails, "Keep the open file". The error shows in the status area. A failed load at launch still shows its error in the view.
+- For `ui.save` in a buffer with no path, "Show an error" in the status area.
+- [ADR 0046](../docs/adr/0046-opening-and-saving-the-cases-the-spec-left-open.md) has these and the smaller cases the plan named.
+- `no_ui_wait.rs` and `ui_thread_marked.rs` run the real app with `harness = false`, because GPUI's test support runs background work on the test's own thread. They have an empty `main` off macOS in place of the `cfg` attribute, since a test with no harness needs a `main`.
+
 ## Part 2: debug-build assertion on blocking calls from the UI thread (was T-212)
 
 Khakha folded T-212 into this task on 17 December 2026 (ADR 0026). T-207 is where `helm-ui` first calls T-202's load and save, so the assertion lands with the first caller. This part adds `helm-project` to this task's crates. Its tests and its open questions keep their own numbering. Where it says "T-207's tests", read Part 1's tests.

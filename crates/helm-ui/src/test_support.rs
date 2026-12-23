@@ -4,7 +4,10 @@
 //! interface. It exists only with the `test-support` feature, which only
 //! helm-ui's dev-dependency on itself turns on.
 
-use helm_editor::{Binding, KeyState, Selections};
+use std::thread::ThreadId;
+
+use helm_editor::{Binding, KeyState, Request, Selections};
+use helm_text::FileFormat;
 
 use crate::RunOptions;
 pub use crate::app::RootView;
@@ -84,4 +87,69 @@ pub fn bind(view: &mut RootView, keys: &str, command: &str) {
     let binding = Binding::run(keys, command).expect("valid keys");
     keymap.bind(binding).expect("the binding names no mode");
     view.dispatcher.set_keymap(keymap);
+}
+
+/// Runs the real app on this thread, which must be the process's main one,
+/// as [`crate::run`] does. Once the window is open, runs `test` on the UI
+/// thread and exits with code 0 when it ends. A panic in it, or 30 s without
+/// an end, fails the process.
+pub fn run_app<F>(_options: RunOptions, _test: F) -> !
+where
+    F: AsyncFnOnce(gpui::WindowHandle<RootView>, &mut gpui::AsyncApp) + 'static,
+{
+    todo!()
+}
+
+/// Waits, without blocking the UI thread, until `done` says so.
+pub async fn wait_until(
+    _window: gpui::WindowHandle<RootView>,
+    _cx: &mut gpui::AsyncApp,
+    _done: impl Fn(&RootView) -> bool,
+) {
+    todo!()
+}
+
+/// Every load and save so far in this process, with the thread it ran on.
+pub fn file_calls() -> Vec<(&'static str, ThreadId)> {
+    todo!()
+}
+
+/// Has the window carry out `request`, as if a command had made it.
+pub fn request(
+    _view: &mut RootView,
+    _request: Request,
+    _window: &mut gpui::Window,
+    _cx: &mut gpui::Context<RootView>,
+) {
+    todo!()
+}
+
+/// The title row's text.
+pub fn title(_view: &RootView) -> String {
+    todo!()
+}
+
+/// Whether the buffer has unsaved changes.
+pub fn modified(_view: &RootView) -> bool {
+    todo!()
+}
+
+/// The status row's text, if the row is there.
+pub fn status(_view: &RootView) -> Option<&str> {
+    todo!()
+}
+
+/// Why the file the window was opened with didn't open.
+pub fn open_error(_view: &RootView) -> Option<&str> {
+    todo!()
+}
+
+/// The question in the save prompt, if it is open.
+pub fn question(_view: &RootView) -> Option<String> {
+    todo!()
+}
+
+/// The BOM and line breaks the buffer is saved with.
+pub fn file_format(_view: &RootView) -> FileFormat {
+    todo!()
 }
