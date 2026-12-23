@@ -18,12 +18,15 @@ All three use one bar between the tabs and the code. It pushes the code down, so
 - **Large file.** "This file is 118 MB, so syntax colors are off." The user can close it.
 - **Mistake in the settings file.** "Helm is still using your last working settings. Fix line 5 and save to apply these." The error itself shows at the end of its line, as in [ADR 0039](0039-errors-at-line-end-and-a-problems-tab.md), so the bar has no red cross of its own.
 
+While the conflict bar is showing, a save writes nothing until the user picks Reload or Keep Mine, so Helm never overwrites the other version by accident. Khakha agreed with "Yes to all".
+
 ## Consequences
 
 - FP-6, FP-7 and ST-1 keep their wording. The bar is the "conflict prompt" FP-6 asks for.
 - The save prompt from [ADR 0030](0030-helm-draws-the-save-prompt.md) stays a dialog. It answers something the user just did.
 - Compare needs a view of the user's edits against the file on disk. The diff views in [ADR 0037](0037-three-git-diff-views.md) compare against git, so the task must say how it reuses them.
-- Open: how the keyboard reaches the buttons, and what a save does while the conflict bar is showing.
+- `:w` and any other way to save follow the same rule as `cmd-s`.
+- Open: how the keyboard reaches the buttons.
 - Open: the size limit for a large file. The 118 MB in the drawing is an example.
 
 ## Sources
