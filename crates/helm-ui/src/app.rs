@@ -27,10 +27,15 @@ const TITLE_SIZE: f32 = 12.0;
 /// GPUI's name for the macOS system font.
 const TITLE_FONT: &str = ".SystemUIFont";
 const CARD_RADIUS: f32 = 8.0;
+/// What `border_1` draws.
+const CARD_BORDER: f32 = 1.0;
 /// Inside the card's border, above and below the text.
 const TEXT_GAP: f32 = 10.0;
 /// Inside the card's border, left of the text.
 const TEXT_LEFT: f32 = 16.0;
+/// Room for the title row, the card's frame and one line of text.
+const MIN_WINDOW_HEIGHT: f32 =
+    TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
 
 pub(crate) fn run(options: RunOptions) {
     Application::new().run(move |cx| {
@@ -48,6 +53,8 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            // GPUI takes both sizes. Only the height has a minimum.
+            window_min_size: Some(size(px(0.0), px(MIN_WINDOW_HEIGHT))),
             titlebar: Some(TitlebarOptions {
                 appears_transparent: true,
                 traffic_light_position: Some(point(px(GAP), px(WINDOW_BUTTONS_TOP))),

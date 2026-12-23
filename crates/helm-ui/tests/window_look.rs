@@ -94,6 +94,17 @@ fn the_title_row_and_the_card_fill_the_window(cx: &mut TestAppContext) {
     f.check_layout(800.0, 470.0);
 }
 
+/// 90 points is the window's minimum height. gpui's test window ignores the
+/// minimum itself, so this checks only that one line fits.
+#[gpui::test]
+fn the_smallest_window_has_room_for_one_line(cx: &mut TestAppContext) {
+    let mut f = open(cx);
+    f.cx.simulate_resize(size(px(800.0), px(90.0)));
+    f.cx.run_until_parked();
+    f.check_layout(800.0, 90.0);
+    assert_eq!(f.viewport_height(), LINE_HEIGHT);
+}
+
 #[gpui::test]
 fn each_appearance_gives_its_theme(cx: &mut TestAppContext) {
     let mut f = open(cx);
