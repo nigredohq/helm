@@ -19,8 +19,10 @@ pub struct Theme {
 }
 
 /// What a dialog dims the window with, as `0xRRGGBBAA`, in both themes.
+#[cfg(target_os = "macos")]
 pub(crate) const DIM: u32 = 0x0000_004d;
 /// A dialog's shadow, as `0xRRGGBBAA`, in both themes.
+#[cfg(target_os = "macos")]
 pub(crate) const SHADOW: u32 = 0x0000_001f;
 
 impl Theme {
