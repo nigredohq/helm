@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use gpui::{
-    App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render,
+    App, Bounds, ContentMask, Context, IntoElement, ParentElement, Pixels, Render,
     ScrollWheelEvent, ShapedLine, Styled, TextRun, Window, canvas, div, fill, font, point, px, rgb,
     size,
 };
@@ -24,7 +24,7 @@ const CURSOR_WIDTH: f32 = 2.0;
 /// How far a selection that takes in a line break runs past the text.
 const LINE_BREAK_WIDTH: f32 = 8.0;
 
-/// Draws one buffer. The only input it takes is the scroll wheel.
+/// Draws one buffer on what is behind it. It takes no input of its own.
 ///
 /// It keeps the shaped lines it drew last. A frame shapes only the visible
 /// lines that weren't drawn last time or whose text has changed since.
@@ -146,7 +146,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         self.set_scroll(scroll, cx);
     }
 
-    fn scroll_wheel(&mut self, event: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn scroll_wheel(&mut self, event: &ScrollWheelEvent, cx: &mut Context<Self>) {
         // A positive delta moves the text down, towards its start.
         let delta = event.delta.pixel_delta(px(LINE_HEIGHT)).y;
         self.scroll_by(-f32::from(delta), cx);
@@ -203,7 +203,6 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             )
         };
 
-        window.paint_quad(fill(bounds, rgb(self.theme.surface)));
         for piece in pieces.iter().filter(|piece| !piece.range.is_empty()) {
             let line = &self.lines[&piece.line];
             let left = line.x(piece.range.start);
@@ -236,18 +235,19 @@ impl<B: TextBuffer + 'static> EditorView<B> {
 impl<B: TextBuffer + 'static> Render for EditorView<B> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
-        div()
-            .size_full()
-            .on_scroll_wheel(cx.listener(Self::scroll_wheel))
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, cx| {
+        div().size_full().child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, cx| {
+                    // The text above and below the viewport, and past its
+                    // right edge, isn't drawn.
+                    window.with_content_mask(Some(ContentMask { bounds }), |window| {
                         view.update(cx, |view, cx| view.paint(bounds, window, cx));
-                    },
-                )
-                .size_full(),
+                    });
+                },
             )
+            .size_full(),
+        )
     }
 }
 

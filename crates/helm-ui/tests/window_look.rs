@@ -85,7 +85,6 @@ impl Fixture<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-214: not implemented yet"]
 fn the_title_row_and_the_card_fill_the_window(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let (width, height) = DEFAULT_WINDOW_SIZE;

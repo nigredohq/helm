@@ -14,7 +14,8 @@
 //! # The window
 //!
 //! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
-//! size, centred on the main display. It draws the editor view, on an empty
+//! size, centred on the main display. Helm draws its title row, with macOS's
+//! window buttons on top. The editor view is in a card below it, on an empty
 //! buffer until T-207 loads files.
 //!
 //! # The editor view (T-204)
