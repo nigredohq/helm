@@ -53,7 +53,7 @@ These touch only `helm-editor`, so they can run alongside Phase 2's work, one at
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86) and T-206 (PR #89) are merged: Helm opens a window on an empty buffer, VS Code's keys type and edit in it, the view scrolls and follows the cursor, and `helm-project` loads and saves files. The next task is T-207, which opens, edits and saves one file. Arrows point from a task to the tasks that wait for it.
+T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86) and T-206 (PR #89) are merged: Helm opens a window on an empty buffer, VS Code's keys type and edit in it, the view scrolls and follows the cursor, and `helm-project` loads and saves files. The next task is T-214, which gives the window its colors and the framed editor card. T-215 has no spec yet. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB
@@ -63,6 +63,8 @@ flowchart TB
     t204["T-204 editor view: shaped lines,<br/>cursors, selections"]
     t205["T-205 keyboard input through<br/>the Dispatcher"]
     t206["T-206 scrolling, cursor in view,<br/>Page Up and Page Down"]
+    t214["T-214 window look: light and dark,<br/>framed editor card"]
+    t215["T-215 line numbers and<br/>current-line highlight"]
     t207["T-207 open, edit and save one file,<br/>UI-thread blocking assertion"]
     t208["T-208 IME, dead keys,<br/>emoji picker"]
     t209["T-209 macOS clipboard and mouse"]
@@ -72,7 +74,8 @@ flowchart TB
     gate --> t201 & t202
     t201 & t202 --> t204
     t204 --> t205 --> t206
-    t202 & t206 --> t207
+    t206 --> t214 --> t215
+    t202 & t214 --> t207
     t207 --> t208 --> t209
     t207 --> t211
     t208 & t209 & t211 --> t213
