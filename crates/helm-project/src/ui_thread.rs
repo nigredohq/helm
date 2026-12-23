@@ -5,19 +5,25 @@
 //! window. [`crate::file::load`] and [`crate::file::save`] call [`assert_not`]
 //! first.
 
+use std::cell::Cell;
+
+thread_local! {
+    static IS_UI_THREAD: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Marks the calling thread as the UI thread, for as long as it runs.
 pub fn mark() {
-    todo!()
+    IS_UI_THREAD.set(true);
 }
 
 /// Whether the calling thread is marked.
 pub fn is_marked() -> bool {
-    todo!()
+    IS_UI_THREAD.get()
 }
 
 /// Panics in a debug build if the calling thread is marked. `call` is the
 /// blocking function's name, for the message. Does nothing in a release build.
 #[track_caller]
-pub fn assert_not(_call: &str) {
-    todo!()
+pub fn assert_not(call: &str) {
+    debug_assert!(!is_marked(), "{call} blocks, and this is the UI thread");
 }

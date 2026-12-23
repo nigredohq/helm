@@ -21,7 +21,6 @@ fn on_a_new_thread(case: impl FnOnce() + Send + 'static) -> Option<String> {
 
 #[cfg(debug_assertions)]
 #[test]
-#[ignore = "T-212: not implemented yet"]
 fn load_panics_on_the_ui_thread() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("file.txt");
@@ -36,7 +35,6 @@ fn load_panics_on_the_ui_thread() {
 
 #[cfg(debug_assertions)]
 #[test]
-#[ignore = "T-212: not implemented yet"]
 fn save_panics_on_the_ui_thread_and_writes_nothing() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("file.txt");
@@ -51,7 +49,6 @@ fn save_panics_on_the_ui_thread_and_writes_nothing() {
 }
 
 #[test]
-#[ignore = "T-212: not implemented yet"]
 fn load_and_save_work_on_an_unmarked_thread() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("file.txt");
@@ -64,7 +61,6 @@ fn load_and_save_work_on_an_unmarked_thread() {
 }
 
 #[test]
-#[ignore = "T-212: not implemented yet"]
 fn marking_one_thread_leaves_the_others_unmarked() {
     let panic = on_a_new_thread(|| {
         assert!(!ui_thread::is_marked(), "before the mark");
