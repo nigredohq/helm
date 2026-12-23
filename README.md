@@ -9,7 +9,7 @@ Coding agents write Helm's code. The maintainer, Khakha, writes each task's spec
 
 ## Status
 
-Phase 1, the headless text core, is done, and Phase 2 adds the window. On macOS, `cargo run -p helm` opens a window with an empty buffer you can type in. It can't open a file yet. [ROADMAP.md](ROADMAP.md) is the one place that shows where each phase and task stands. Most of what exists today is the editing engine that the window drives, tested without a GPU:
+Phase 1, the headless text core, is done, and Phase 2 adds the window. On macOS, `cargo run -p helm -- <path>` opens a file you can edit, and Cmd+S saves it. Without a path, the window has an empty buffer. [ROADMAP.md](ROADMAP.md) is the one place that shows where each phase and task stands. Most of what exists today is the editing engine that the window drives, tested without a GPU:
 
 - `helm-text`: a rope buffer behind Helm's own trait, with byte, char, line and UTF-16 offsets, transactions across several buffers, undo and redo, snapshots for worker threads, and line-ending and BOM preservation.
 - `helm-editor`: selections and multiple cursors, a command registry, a keymap engine with modes, VS Code bindings with VS Code's undo grouping, and Vim's normal, insert and visual modes with motions, operators, counts, text objects, registers, `.` repeat and `:w` `:q` `:e`.
@@ -38,7 +38,7 @@ Main's numbers for every benchmark are in the `bench-record` artifact of each ma
 ## Performance vs VS Code and Zed
 
 <!-- bench-compare:start -->
-This section will hold a table comparing Helm with VS Code and Zed on one Mac. It covers launch to first window, ready time and CPU until ready, peak and settled memory, idle CPU, quit time, and opening a 10,000-line file, a 10 MiB file and the Go repository (14,132 files). [bench/compare/METHOD.md](bench/compare/METHOD.md) defines each metric and flags the ones that vary between runs. Helm can't open a file yet, so the table arrives once T-207 lands and Helm's column holds measured numbers. No number here will be estimated.
+This section will hold a table comparing Helm with VS Code and Zed on one Mac. It covers launch to first window, ready time and CPU until ready, peak and settled memory, idle CPU, quit time, and opening a 10,000-line file, a 10 MiB file and the Go repository (14,132 files). [bench/compare/METHOD.md](bench/compare/METHOD.md) defines each metric and flags the ones that vary between runs. The table arrives once Helm's column holds measured numbers. No number here will be estimated.
 
 The harness in [bench/compare/](bench/compare/README.md) already runs, and measures VS Code and Zed today. Its results are in [bench/compare/results/](bench/compare/results/). To run it and write the table here:
 
