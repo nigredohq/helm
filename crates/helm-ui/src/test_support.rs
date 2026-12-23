@@ -152,7 +152,17 @@ pub fn request(
     window: &mut gpui::Window,
     cx: &mut gpui::Context<RootView>,
 ) {
-    view.carry_out(request, window, cx);
+    view.carry_out([request], window, cx);
+}
+
+/// Has the window carry out `requests`, as if one command had made them all.
+pub fn requests(
+    view: &mut RootView,
+    requests: Vec<Request>,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<RootView>,
+) {
+    view.carry_out(requests, window, cx);
 }
 
 /// The title row's text.

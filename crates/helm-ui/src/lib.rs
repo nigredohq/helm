@@ -63,8 +63,9 @@
 //! modified when its version isn't the one last loaded or saved. Undoing back
 //! to the saved text gives a new version, so the marker stays on.
 //!
-//! Closing, or opening another file, asks first if the buffer is modified,
-//! and waits for a save that is running.
+//! Requests run one at a time, in the order they came, and the first that
+//! fails drops the rest. Closing, or opening another file, therefore waits for
+//! the saves before it, and then asks if the buffer is still modified.
 //!
 //! [`run`] marks the main thread with `helm_project::ui_thread::mark`, so in a
 //! debug build a load or save on it panics.

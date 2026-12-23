@@ -131,8 +131,8 @@ impl RootView {
         })
         .detach();
         let root = cx.weak_entity();
-        window.on_window_should_close(cx, move |_, cx| {
-            root.update(cx, |root, cx| root.should_close(cx))
+        window.on_window_should_close(cx, move |window, cx| {
+            root.update(cx, |root, cx| root.should_close(window, cx))
                 .unwrap_or(true)
         });
         let theme = theme_for(window.appearance());
@@ -205,9 +205,7 @@ impl RootView {
             // The platform may have a use for it.
             Ok((Resolution::Unbound, _)) => return,
             Ok((resolution, requests)) => {
-                for request in requests {
-                    self.carry_out(request, window, cx);
-                }
+                self.carry_out(requests, window, cx);
                 if let Resolution::Run(invocation) = resolution
                     && let Some(command) = input::page_command(invocation.command.as_str())
                 {
@@ -222,6 +220,11 @@ impl RootView {
         }
         // GPUI gives a key that goes on from here to the text input too.
         cx.stop_propagation();
+        // The first edit takes the place of the error.
+        if self.files.open_error.is_some() && self.modified() {
+            self.files.open_error = None;
+            cx.notify();
+        }
         self.show_changes(cx);
     }
 
@@ -284,9 +287,7 @@ impl Render for RootView {
         }
         let view = self.view.clone();
         let status = self.files.status.clone();
-        // An edit starts a buffer of its own, and the error makes room for it.
-        let open_error = self.files.open_error.clone().filter(|_| !self.modified());
-        let content = match open_error {
+        let content = match self.files.open_error.clone() {
             Some(error) => div()
                 .font_family(UI_FONT)
                 .text_size(px(UI_TEXT_SIZE))

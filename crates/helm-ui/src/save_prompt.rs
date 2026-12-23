@@ -76,10 +76,13 @@ pub(crate) fn save_prompt(
         .flex()
         .flex_col()
         .items_center()
+        // A window too short for the prompt cuts off its top, not its buttons.
+        .justify_end()
         .child(space(2.0))
         .child(
             div()
                 .debug_selector(|| "save-prompt".into())
+                .flex_none()
                 .w(px(WIDTH))
                 .max_w_full()
                 .p(px(PADDING))

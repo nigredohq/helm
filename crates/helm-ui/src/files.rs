@@ -13,33 +13,28 @@ use crate::app::RootView;
 use crate::editor_view::EditorView;
 use crate::save_prompt::Answer;
 
-/// Something that takes the buffer out of the window.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Leave {
-    /// Close the window.
-    Close,
-    /// Open this file in its place, or reload its own when `None`.
-    Open(Option<PathBuf>),
+/// What a worker is doing for the window. One thing at a time.
+enum Work {
+    Load,
+    Save,
 }
 
-/// The window's file, and what is being done with it.
+/// The window's file, and the requests being carried out on it.
+///
+/// Requests run in the order they came, each once the one before it is done.
+/// The first that fails drops the rest, so a failed `:wq` closes nothing.
 pub(crate) struct Files {
     /// The buffer's file, or `None` if it has none yet.
     path: Option<PathBuf>,
     /// The buffer's version when it was last loaded or saved.
     saved: Version,
-    /// The file a worker is loading.
-    loading: Option<PathBuf>,
-    /// The version a worker is saving. One save runs at a time.
-    saving: Option<Version>,
-    /// The saves waiting for that one, by [`Request::Save`]'s path.
-    queued: VecDeque<Option<PathBuf>>,
-    /// What the open save prompt asks about.
-    pub(crate) prompt: Option<Leave>,
-    /// What to do once no save is running. Unless the flag is set, only if
-    /// the buffer has no unsaved changes by then.
-    leaving: Option<(Leave, bool)>,
-    /// Why the file Helm was started with didn't open.
+    running: Option<Work>,
+    /// The requests waiting for `running` or for the prompt's answer.
+    queue: VecDeque<Request>,
+    /// The request the open save prompt asks about.
+    pub(crate) prompt: Option<Request>,
+    /// Why the file Helm was started with didn't open. The view shows it
+    /// until the first edit.
     pub(crate) open_error: Option<SharedString>,
     /// Why the last save or open failed.
     pub(crate) status: Option<SharedString>,
@@ -50,20 +45,22 @@ impl Files {
         Self {
             path: None,
             saved,
-            loading: None,
-            saving: None,
-            queued: VecDeque::new(),
+            running: None,
+            queue: VecDeque::new(),
             prompt: None,
-            leaving: None,
             open_error: None,
             status: None,
         }
     }
 
     /// Whether an edit made now could be lost: a load is about to replace the
-    /// buffer, or the window is waiting for a save to leave it.
+    /// buffer, or the window will leave it once the saves are done.
     pub(crate) fn blocks_keys(&self) -> bool {
-        self.loading.is_some() || self.leaving.is_some()
+        matches!(self.running, Some(Work::Load))
+            || self
+                .queue
+                .iter()
+                .any(|r| !matches!(r, Request::Save { .. }))
     }
 }
 
@@ -81,8 +78,8 @@ impl RootView {
 
     /// The title row's text.
     pub(crate) fn title(&self) -> String {
-        let path = self.files.loading.as_ref().or(self.files.path.as_ref());
-        let name = path.map_or_else(|| WINDOW_TITLE.to_owned(), |path| file_name(path));
+        let path = self.files.path.as_deref();
+        let name = path.map_or_else(|| WINDOW_TITLE.to_owned(), file_name);
         if self.modified() {
             format!("{name} •")
         } else {
@@ -98,26 +95,77 @@ impl RootView {
             |path| format!("Save changes to {}", file_name(path)),
         );
         Some(match to {
-            Leave::Close => format!("{name} before closing?"),
-            Leave::Open(Some(path)) => format!("{name} before opening {}?", file_name(path)),
-            Leave::Open(None) => format!("{name} before reloading?"),
+            Request::Open {
+                path: Some(path), ..
+            } => format!("{name} before opening {}?", file_name(path)),
+            Request::Open { path: None, .. } => format!("{name} before reloading?"),
+            _ => format!("{name} before closing?"),
         })
     }
 
-    /// Does what a command asked of the window.
+    /// Does what one command asked of the window, after what is still to do.
     pub(crate) fn carry_out(
         &mut self,
-        request: Request,
+        requests: impl IntoIterator<Item = Request>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match request {
-            Request::Save { path, .. } => self.save(path, window, cx),
-            Request::Close { force } => self.leave(Leave::Close, force, window, cx),
-            Request::Open { path, force } => self.leave(Leave::Open(path), force, window, cx),
-            // T-209 does the clipboard.
-            Request::SetClipboard { .. } => {}
+        for request in requests {
+            // T-209 does the clipboard. Holding Cmd+S down needs one more
+            // save, not one per repeat.
+            if !matches!(request, Request::SetClipboard { .. })
+                && self.files.queue.back() != Some(&request)
+            {
+                self.files.queue.push_back(request);
+            }
         }
+        self.run_queue(window, cx);
+    }
+
+    /// Starts the requests that can run now.
+    fn run_queue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        while self.files.running.is_none() && self.files.prompt.is_none() {
+            let Some(request) = self.files.queue.pop_front() else {
+                return;
+            };
+            match request {
+                Request::Save { path, .. } => self.save(path, window, cx),
+                Request::Close { force: false } | Request::Open { force: false, .. }
+                    if self.modified() =>
+                {
+                    self.files.prompt = Some(request);
+                    cx.notify();
+                }
+                Request::Close { .. } => {
+                    window.remove_window();
+                    return;
+                }
+                Request::Open { path, .. } => self.load(path, false, window, cx),
+                Request::SetClipboard { .. } => {}
+            }
+        }
+    }
+
+    /// Shows why a request failed and drops the ones after it.
+    fn failed(&mut self, error: String, cx: &mut Context<Self>) {
+        self.files.status = Some(error.into());
+        self.files.queue.clear();
+        cx.notify();
+    }
+
+    /// Whether the window's close button may close it now. If not, it asks as
+    /// [`Request::Close`] does. A load needn't end first, because the buffer
+    /// it replaces has nothing to lose.
+    pub(crate) fn should_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.files.prompt.is_some() {
+            return false;
+        }
+        let saving = matches!(self.files.running, Some(Work::Save));
+        if !saving && !self.modified() {
+            return true;
+        }
+        self.carry_out([Request::Close { force: false }], window, cx);
+        false
     }
 
     /// Starts loading `path`, or the buffer's own file when `None`. `launch`
@@ -133,10 +181,9 @@ impl RootView {
         self.files.status = None;
         cx.notify();
         let Some(path) = path.or_else(|| self.files.path.clone()) else {
-            self.files.status = Some("Couldn't reload: this buffer has no file name".into());
-            return;
+            return self.failed("Couldn't reload: this buffer has no file name".into(), cx);
         };
-        self.files.loading = Some(path.clone());
+        self.files.running = Some(Work::Load);
         let load = cx.background_executor().spawn({
             let path = path.clone();
             async move {
@@ -149,23 +196,25 @@ impl RootView {
         cx.spawn_in(window, async move |root, cx| {
             let loaded = load.await;
             // It fails only if the window has closed.
-            let _ = root.update(cx, |root, cx| {
-                root.files.loading = None;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.files.running = None;
                 match loaded {
                     Ok((buffer, format)) => root.show(buffer, format, path, cx),
                     Err(FileError::NotFound) if !reload => {
                         root.show(Buffer::from(""), FileFormat::default(), path, cx);
                     }
                     Err(error) => {
-                        let error = format!("Couldn't open {}: {error}", file_name(&path)).into();
+                        let error = format!("Couldn't open {}: {error}", file_name(&path));
                         if launch {
-                            root.files.open_error = Some(error);
+                            root.files.open_error = Some(error.into());
+                            root.files.queue.clear();
                         } else {
-                            root.files.status = Some(error);
+                            root.failed(error, cx);
                         }
                     }
                 }
                 cx.notify();
+                root.run_queue(window, cx);
             });
         })
         .detach();
@@ -177,7 +226,11 @@ impl RootView {
         let mut set = BufferSet::new();
         let id = set.add(buffer);
         self.editor = Editor::new(id, format);
-        self.set = set;
+        let old = std::mem::replace(&mut self.set, set);
+        // Its text and undo history can be large.
+        cx.background_executor()
+            .spawn(async move { drop(old) })
+            .detach();
         self.keys.cancel();
         let snapshot = self.set.snapshot(id).expect("just added");
         let version = snapshot.version();
@@ -188,30 +241,17 @@ impl RootView {
             view.set_theme(theme, cx);
             view
         });
-        self.files = Files::new(version);
         self.files.path = Some(path);
+        self.files.saved = version;
+        self.files.open_error = None;
     }
 
-    /// Starts saving the buffer to `path`, or to its own file when `None`. If
-    /// a save is running, this one waits for it and saves the text of then.
+    /// Starts saving the buffer to `path`, or to its own file when `None`.
     fn save(&mut self, path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.files.loading.is_some() {
-            // The buffer isn't the file's text yet.
-            return;
-        }
-        if self.files.saving.is_some() {
-            // Holding Cmd+S down needs one more save, not one per repeat.
-            if self.files.queued.back() != Some(&path) {
-                self.files.queued.push_back(path);
-            }
-            return;
-        }
         self.files.status = None;
         cx.notify();
         let Some(path) = path.or_else(|| self.files.path.clone()) else {
-            self.files.status = Some("Couldn't save: this buffer has no file name".into());
-            self.saves_done(window, cx);
-            return;
+            return self.failed("Couldn't save: this buffer has no file name".into(), cx);
         };
         let snapshot = self
             .set
@@ -219,7 +259,7 @@ impl RootView {
             .expect("the editor's buffer is in the set");
         let version = snapshot.version();
         let format = self.editor.format();
-        self.files.saving = Some(version);
+        self.files.running = Some(Work::Save);
         let save = cx.background_executor().spawn({
             let path = path.clone();
             async move {
@@ -231,93 +271,48 @@ impl RootView {
         cx.spawn_in(window, async move |root, cx| {
             let saved = save.await;
             let _ = root.update_in(cx, |root, window, cx| {
-                root.files.saving = None;
+                root.files.running = None;
                 match saved {
                     Ok(_) => {
                         root.files.path = Some(path);
                         root.files.saved = version;
+                        root.files.open_error = None;
                     }
                     Err(error) => {
                         let error = format!("Couldn't save {}: {error}", file_name(&path));
-                        root.files.status = Some(error.into());
+                        root.failed(error, cx);
                     }
                 }
                 cx.notify();
-                if let Some(next) = root.files.queued.pop_front() {
-                    root.save(next, window, cx);
-                } else {
-                    root.saves_done(window, cx);
-                }
+                root.run_queue(window, cx);
             });
         })
         .detach();
     }
 
-    /// With no save running or waiting, does what was waiting for that.
-    fn saves_done(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((to, force)) = self.files.leaving.take()
-            && (force || !self.modified())
-        {
-            self.go(to, window, cx);
-        }
-    }
-
-    /// Does `to`, first asking about unsaved changes unless `force` is set.
-    fn leave(&mut self, to: Leave, force: bool, window: &mut Window, cx: &mut Context<Self>) {
-        // One load at a time. Closing needn't wait for it.
-        if self.files.loading.is_some() && to != Leave::Close {
-            return;
-        }
-        if self.can_leave(&to, force, cx) {
-            self.go(to, window, cx);
-        }
-    }
-
-    /// Whether `to` can happen now. If not, it opens the prompt, or keeps
-    /// `to` until the running save ends.
-    fn can_leave(&mut self, to: &Leave, force: bool, cx: &mut Context<Self>) -> bool {
-        if self.files.prompt.is_some() || self.files.leaving.is_some() {
-            return false;
-        }
-        let saving = self.files.saving;
-        if !force && self.modified() && saving != Some(self.version()) {
-            self.files.prompt = Some(to.clone());
-            cx.notify();
-            false
-        } else if saving.is_some() {
-            self.files.leaving = Some((to.clone(), force));
-            false
-        } else {
-            true
-        }
-    }
-
-    /// Whether the window's close button may close it now.
-    pub(crate) fn should_close(&mut self, cx: &mut Context<Self>) -> bool {
-        self.can_leave(&Leave::Close, false, cx)
-    }
-
-    fn go(&mut self, to: Leave, window: &mut Window, cx: &mut Context<Self>) {
-        match to {
-            Leave::Close => window.remove_window(),
-            Leave::Open(path) => self.load(path, false, window, cx),
-        }
-    }
-
     /// Closes the save prompt and does what `answer` says.
     pub(crate) fn answer(&mut self, answer: Answer, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(to) = self.files.prompt.take() else {
+        let Some(mut asked) = self.files.prompt.take() else {
             return;
         };
         cx.notify();
         match answer {
-            Answer::Cancel => {}
-            Answer::DontSave => self.leave(to, true, window, cx),
+            Answer::Cancel => self.files.queue.clear(),
+            Answer::DontSave => {
+                if let Request::Close { force } | Request::Open { force, .. } = &mut asked {
+                    *force = true;
+                }
+                self.files.queue.push_front(asked);
+            }
             Answer::Save => {
-                self.files.leaving = Some((to, false));
-                self.save(None, window, cx);
+                self.files.queue.push_front(asked);
+                self.files.queue.push_front(Request::Save {
+                    path: None,
+                    force: false,
+                });
             }
         }
+        self.run_queue(window, cx);
     }
 }
 
