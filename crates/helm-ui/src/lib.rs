@@ -14,7 +14,8 @@
 //! # The window
 //!
 //! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
-//! size, centred on the main display. It draws the editor view, on an empty
+//! size, centred on the main display. Helm draws its title row, with macOS's
+//! window buttons on top. The editor view is in a card below it, on an empty
 //! buffer until T-207 loads files.
 //!
 //! # The editor view (T-204)
@@ -44,6 +45,12 @@
 //! enough to show the primary cursor. Page Up and Page Down are `helm-ui`'s
 //! own commands, because `helm-editor` doesn't know the viewport's height.
 //!
+//! # Colors (T-214)
+//!
+//! [`theme::Theme`] holds the light and the dark colors. The window follows
+//! macOS's appearance. A shaped line holds its color, so a change of theme
+//! shapes the visible lines again.
+//!
 //! # The first-frame callback
 //!
 //! With [`RunOptions::exit_after_first_frame`] set, the root view uses GPUI
@@ -64,6 +71,7 @@ use std::error::Error;
 use std::fmt;
 
 pub mod layout;
+pub mod theme;
 
 #[cfg(target_os = "macos")]
 mod app;

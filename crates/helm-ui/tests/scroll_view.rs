@@ -12,7 +12,7 @@ use helm_editor::Selection;
 use helm_project::fixture::{LINES_10K, lines_10k};
 use helm_text::{Buffer, TextBuffer};
 use helm_ui::layout::{LINE_HEIGHT, ScrollPosition};
-use helm_ui::test_support::{RootView, open_window_on, scroll, selections, text};
+use helm_ui::test_support::{RootView, open_window_on, scroll, selections, text, viewport_height};
 
 struct Fixture<'a> {
     view: Entity<RootView>,
@@ -68,8 +68,7 @@ impl Fixture<'_> {
     }
 
     fn height(&mut self) -> f32 {
-        self.cx
-            .update(|window, _| f32::from(window.viewport_size().height))
+        self.view.read_with(self.cx, viewport_height)
     }
 
     /// How many whole lines fit in the window.
@@ -209,12 +208,12 @@ fn moving_down_scrolls_only_past_the_edge(cx: &mut TestAppContext) {
 fn a_resize_keeps_the_top_line_and_the_end_in_reach(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.wheel_pixels(-5007.0);
-    f.cx.simulate_resize(size(px(800.0), px(400.0)));
+    f.cx.simulate_resize(size(px(800.0), px(470.0)));
     f.cx.run_until_parked();
     assert_eq!(f.scroll(), at(250, 7.0));
     f.press("cmd-down");
     assert_eq!(f.scroll(), at(LINES_10K + 1 - 20, 0.0));
-    f.cx.simulate_resize(size(px(800.0), px(600.0)));
+    f.cx.simulate_resize(size(px(800.0), px(670.0)));
     f.cx.run_until_parked();
     assert_eq!(f.scroll(), at(LINES_10K + 1 - 30, 0.0));
 }

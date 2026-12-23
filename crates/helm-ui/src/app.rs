@@ -3,9 +3,9 @@
 use std::time::Instant;
 
 use gpui::{
-    App, AppContext, Application, Bounds, Context, Entity, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Render, Styled, Window, WindowBounds, WindowHandle,
-    WindowOptions, div, px, size,
+    App, AppContext, Application, Bounds, Context, Entity, FocusHandle, FontWeight,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled, TitlebarOptions,
+    Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, div, point, px, rgb, size,
 };
 use helm_editor::{Dispatcher, Editor, KeyState, Motion, Request, Resolution, Session};
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
@@ -13,7 +13,29 @@ use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 use crate::editor_view::EditorView;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::theme::Theme;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
+
+// The window's layout, in points.
+const TITLE_ROW_HEIGHT: f32 = 36.0;
+/// Between the window's edges and what is in it.
+const GAP: f32 = 12.0;
+/// Centers macOS's 14 point buttons in the title row.
+const WINDOW_BUTTONS_TOP: f32 = 11.0;
+const TITLE_LEFT: f32 = 88.0;
+const TITLE_SIZE: f32 = 12.0;
+/// GPUI's name for the macOS system font.
+const TITLE_FONT: &str = ".SystemUIFont";
+const CARD_RADIUS: f32 = 8.0;
+/// What `border_1` draws.
+const CARD_BORDER: f32 = 1.0;
+/// Inside the card's border, above and below the text.
+const TEXT_GAP: f32 = 10.0;
+/// Inside the card's border, left of the text.
+const TEXT_LEFT: f32 = 16.0;
+/// Room for the title row, the card's frame and one line of text.
+const MIN_WINDOW_HEIGHT: f32 =
+    TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
 
 pub(crate) fn run(options: RunOptions) {
     Application::new().run(move |cx| {
@@ -31,6 +53,13 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            // GPUI takes both sizes. Only the height has a minimum.
+            window_min_size: Some(size(px(0.0), px(MIN_WINDOW_HEIGHT))),
+            titlebar: Some(TitlebarOptions {
+                appears_transparent: true,
+                traffic_light_position: Some(point(px(GAP), px(WINDOW_BUTTONS_TOP))),
+                ..TitlebarOptions::default()
+            }),
             ..WindowOptions::default()
         },
         |window, cx| {
@@ -41,7 +70,7 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
     .expect("failed to open the Helm window")
 }
 
-/// The window's root: the editor, its view filling the window, and the keys
+/// The window's root: the title row, the editor and its card, and the keys
 /// that go to it.
 pub struct RootView {
     /// One per app, as is `session`. The app has one window.
@@ -51,6 +80,7 @@ pub struct RootView {
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
     pub(crate) view: Entity<EditorView<Snapshot>>,
+    pub(crate) theme: Theme,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -82,6 +112,11 @@ impl RootView {
             }
         })
         .detach();
+        cx.observe_window_appearance(window, |root, window, cx| {
+            root.set_appearance(window.appearance(), cx);
+        })
+        .detach();
+        let theme = theme_for(window.appearance());
 
         Self {
             keys: dispatcher.key_state(),
@@ -89,12 +124,27 @@ impl RootView {
             session: Session::new(),
             set,
             editor,
-            view: cx.new(|_| EditorView::new(snapshot, version, selections)),
+            view: cx.new(|cx| {
+                let mut view = EditorView::new(snapshot, version, selections);
+                view.set_theme(theme, cx);
+                view
+            }),
+            theme,
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
             #[cfg(feature = "test-support")]
             frames: 0,
+        }
+    }
+
+    /// Follows macOS's appearance.
+    pub(crate) fn set_appearance(&mut self, appearance: WindowAppearance, cx: &mut Context<Self>) {
+        let theme = theme_for(appearance);
+        if theme != self.theme {
+            self.theme = theme;
+            self.view.update(cx, |view, cx| view.set_theme(theme, cx));
+            cx.notify();
         }
     }
 
@@ -175,6 +225,13 @@ impl RootView {
     }
 }
 
+fn theme_for(appearance: WindowAppearance) -> Theme {
+    match appearance {
+        WindowAppearance::Light | WindowAppearance::VibrantLight => Theme::LIGHT,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => Theme::DARK,
+    }
+}
+
 /// Does what a command asked of the window. Nothing yet: T-207 does the file
 /// requests and T-209 the clipboard.
 fn carry_out(request: Request) {
@@ -197,10 +254,46 @@ impl Render for RootView {
             // presents it after running callbacks, so quit on the following one.
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
+        let view = self.view.clone();
         div()
             .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(self.theme.ground))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
-            .child(self.view.clone())
+            .child(
+                div()
+                    .debug_selector(|| "title-row".into())
+                    .flex_none()
+                    .h(px(TITLE_ROW_HEIGHT))
+                    .flex()
+                    .items_center()
+                    .pl(px(TITLE_LEFT))
+                    .font_family(TITLE_FONT)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(TITLE_SIZE))
+                    .text_color(rgb(self.theme.ink))
+                    .child(WINDOW_TITLE),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "editor-card".into())
+                    .flex_1()
+                    .min_h_0()
+                    .mx(px(GAP))
+                    .mb(px(GAP))
+                    .py(px(TEXT_GAP))
+                    .pl(px(TEXT_LEFT))
+                    .border_1()
+                    .border_color(rgb(self.theme.line))
+                    .rounded(px(CARD_RADIUS))
+                    .bg(rgb(self.theme.surface))
+                    // The card takes the wheel, so its margins scroll too.
+                    .on_scroll_wheel(move |event, _, cx| {
+                        view.update(cx, |view, cx| view.scroll_wheel(event, cx));
+                    })
+                    .child(self.view.clone()),
+            )
     }
 }

@@ -11,6 +11,7 @@ pub use crate::app::RootView;
 pub use crate::editor_view::EditorView;
 pub use crate::input::key_event;
 use crate::layout::ScrollPosition;
+use crate::theme::Theme;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
 pub fn open_window(cx: &mut gpui::App, options: RunOptions) -> gpui::WindowHandle<RootView> {
@@ -44,6 +45,31 @@ pub fn selections(view: &RootView) -> &Selections {
 /// Where the window's editor view is scrolled to.
 pub fn scroll(view: &RootView, cx: &gpui::App) -> ScrollPosition {
     view.view.read(cx).scroll()
+}
+
+/// The colors the window draws with.
+pub fn theme(view: &RootView) -> Theme {
+    view.theme
+}
+
+/// Does what the window does when macOS changes its appearance. gpui 0.2.2's
+/// test window never raises that event.
+pub fn set_appearance(
+    view: &mut RootView,
+    appearance: gpui::WindowAppearance,
+    cx: &mut gpui::Context<RootView>,
+) {
+    view.set_appearance(appearance, cx);
+}
+
+/// The height the window's editor view last drew at, in points.
+pub fn viewport_height(view: &RootView, cx: &gpui::App) -> f32 {
+    view.view.read(cx).height()
+}
+
+/// The lines the window's editor view shaped since the last call.
+pub fn take_shaped_lines(view: &RootView, cx: &mut gpui::App) -> Vec<usize> {
+    view.view.update(cx, |view, _| view.take_shaped_lines())
 }
 
 /// The key state of the window's editor.
