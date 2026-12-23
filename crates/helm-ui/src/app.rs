@@ -175,7 +175,8 @@ impl RootView {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.files.prompt.is_some() {
             match event.keystroke.key.as_str() {
-                "enter" => self.answer(Answer::Save, window, cx),
+                // A Return held since before the prompt opened answers nothing.
+                "enter" if !event.is_held => self.answer(Answer::Save, window, cx),
                 "escape" => self.answer(Answer::Cancel, window, cx),
                 _ => {}
             }
@@ -289,6 +290,7 @@ impl Render for RootView {
         let status = self.files.status.clone();
         let content = match self.files.open_error.clone() {
             Some(error) => div()
+                .debug_selector(|| "launch-error".into())
                 .font_family(UI_FONT)
                 .text_size(px(UI_TEXT_SIZE))
                 .text_color(rgb(self.theme.removed))

@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gpui::{Entity, Keystroke, TestAppContext, VisualTestContext, px, size};
+use gpui::{Entity, KeyDownEvent, Keystroke, TestAppContext, VisualTestContext, px, size};
 use helm_editor::Request;
 use helm_ui::RunOptions;
 use helm_ui::test_support::{
@@ -191,9 +191,11 @@ fn an_edit_takes_the_place_of_the_launch_error(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"\xff"));
     let error = |view: &RootView| open_error(view).is_some();
     assert!(f.read(error));
+    assert!(f.cx.debug_bounds("launch-error").is_some());
     let frames = f.read(frames_drawn);
     f.cx.simulate_keystrokes("x");
     assert!(!f.read(error));
+    assert!(f.cx.debug_bounds("launch-error").is_none());
     assert!(f.read(frames_drawn) > frames, "the edit is drawn");
     let copy = f.path("copy.txt");
     f.send([save_as(&copy)]);
@@ -226,6 +228,27 @@ fn the_title_names_a_file_once_its_text_is_there(cx: &mut TestAppContext) {
         f.read(|v| (title(v), text(v))),
         ("other.txt".into(), "two".into())
     );
+}
+
+#[gpui::test]
+fn a_held_return_does_not_answer_the_prompt(cx: &mut TestAppContext) {
+    let mut f = window(cx, Some(b"text"));
+    f.cx.simulate_keystrokes("x");
+    f.send([CLOSE]);
+    f.finish();
+    let mut enter = KeyDownEvent {
+        keystroke: Keystroke::parse("enter").expect("a valid key"),
+        is_held: true,
+    };
+    f.cx.simulate_event(enter.clone());
+    f.finish();
+    assert!(f.is_open());
+    assert!(f.read(question).is_some());
+    enter.is_held = false;
+    f.cx.simulate_event(enter);
+    f.finish();
+    assert!(!f.is_open());
+    assert_eq!(f.on_disk("file.txt"), "xtext");
 }
 
 #[gpui::test]
