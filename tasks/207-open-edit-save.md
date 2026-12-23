@@ -1,6 +1,6 @@
 # T-207: Open, edit and save one file, with a debug assertion on UI-thread blocking
 
-After: T-202 and T-206.
+After: T-202 and T-214.
 
 ## Goal
 
@@ -22,7 +22,7 @@ Changes below `helm-ui`: none. The modified marker compares the buffer's `Versio
 - **Save.** A `helm-ui` command `ui.save`, bound to `cmd-s` on `helm-ui`'s copy of the VS Code keymap, pushes `Request::Save { path: None, force: false }`, the request Vim's `:w` makes, so both keymaps take one route. Carrying out a `Save` takes a snapshot of the text and the editor's `FileFormat`, runs T-202's save on the background executor, and on success records the snapshot's version as saved. `Save` with a path writes there and makes it the buffer's path. A save while another is running waits for it, then saves the newer text. The user keeps typing during a save.
 - **Close.** `Request::Close { force: false }` and the window's close button ask before discarding a modified buffer, with a prompt that `helm-ui` draws over the dimmed window. Cancel is on the left. Don't Save, in red text, and Save are on the right. Return saves and Escape cancels. Typing doesn't reach the editor while the prompt is open. `force: true` closes without asking. Closing the one window quits Helm.
 - **Open.** `Request::Open { path, force }` replaces the one buffer with the file at `path`, asking first if the buffer is modified and `force` is false. `Open` with no path reloads the current file. Opening a second file in tabs is Phase 4.
-- **Status.** The window title shows the file name, with `•` while modified. A failed save shows its error in a one-line status area under the text and leaves the marker on. T-211 draws Vim's mode line in that same area, so T-211 is after this task.
+- **Status.** T-214's title row shows the file name in place of "Helm", with `•` after it while modified. The native window title, which T-214 hides, stays "Helm". A failed save shows its error in a one-line status area under the text and leaves the marker on. T-211 draws Vim's mode line in that same area, so T-211 is after this task.
 
 ## Choices made and rejected
 
