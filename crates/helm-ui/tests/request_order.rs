@@ -266,3 +266,50 @@ fn the_prompts_buttons_fit_the_smallest_window(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_prompts_buttons_fit_a_narrow_window(cx: &mut TestAppContext) {
+    let mut f = window(cx, Some(b"text"));
+    f.cx.simulate_resize(size(px(160.0), px(500.0)));
+    f.cx.simulate_keystrokes("x");
+    f.send([CLOSE]);
+    f.finish();
+    for button in ["Cancel", "Don't Save", "Save"] {
+        let bounds = f.cx.debug_bounds(button).expect("it is drawn");
+        assert!(
+            bounds.left() >= px(0.0) && bounds.right() <= px(160.0),
+            "{button}: {bounds:?}"
+        );
+    }
+}
+
+/// `:e file.txt` in file.txt is a reload, whatever the request calls it.
+#[gpui::test]
+fn opening_the_windows_own_deleted_file_keeps_its_text(cx: &mut TestAppContext) {
+    let mut f = window(cx, Some(b"text"));
+    let path = f.path("file.txt");
+    fs::remove_file(&path).expect("remove");
+    let open = Request::Open {
+        path: Some(path),
+        force: false,
+    };
+    f.send([open]);
+    f.finish();
+    assert_eq!(f.read(text), "text");
+    assert!(f.status().starts_with("Couldn't open file.txt: "));
+}
+
+#[gpui::test]
+fn the_close_button_waits_for_a_save_behind_a_load(cx: &mut TestAppContext) {
+    let mut f = window(cx, Some(b"text"));
+    let reload = Request::Open {
+        path: None,
+        force: false,
+    };
+    let copy = f.path("copy.txt");
+    f.send([reload, save_as(&copy)]);
+    assert!(!f.cx.simulate_close());
+    f.finish();
+    assert!(!f.is_open());
+    assert_eq!(f.on_disk("copy.txt"), "text");
+}

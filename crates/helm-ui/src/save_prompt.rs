@@ -116,9 +116,19 @@ pub(crate) fn save_prompt(
                     div()
                         .mt(px(PADDING))
                         .flex()
+                        // A narrow window puts the buttons on several rows.
+                        .flex_wrap()
+                        .gap(px(8.0))
                         .justify_between()
                         .child(cancel)
-                        .child(div().flex().gap(px(8.0)).child(dont_save).child(save)),
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(px(8.0))
+                                .child(dont_save)
+                                .child(save),
+                        ),
                 ),
         )
         .child(space(3.0))

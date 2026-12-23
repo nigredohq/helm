@@ -161,7 +161,7 @@ impl RootView {
             return false;
         }
         let saving = matches!(self.files.running, Some(Work::Save));
-        if !saving && !self.modified() {
+        if !saving && self.files.queue.is_empty() && !self.modified() {
             return true;
         }
         self.carry_out([Request::Close { force: false }], window, cx);
@@ -177,7 +177,7 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let reload = path.is_none();
+        let reload = path.is_none() || path == self.files.path;
         self.files.status = None;
         cx.notify();
         let Some(path) = path.or_else(|| self.files.path.clone()) else {
@@ -225,22 +225,29 @@ impl RootView {
         // A new set, because a set keeps every buffer it was given.
         let mut set = BufferSet::new();
         let id = set.add(buffer);
-        self.editor = Editor::new(id, format);
-        let old = std::mem::replace(&mut self.set, set);
-        // Its text and undo history can be large.
-        cx.background_executor()
-            .spawn(async move { drop(old) })
-            .detach();
+        let old_editor = std::mem::replace(&mut self.editor, Editor::new(id, format));
+        let old_set = std::mem::replace(&mut self.set, set);
         self.keys.cancel();
         let snapshot = self.set.snapshot(id).expect("just added");
         let version = snapshot.version();
         let selections = self.editor.selections().clone();
         let theme = self.theme;
-        self.view = cx.new(|cx| {
-            let mut view = EditorView::new(snapshot, version, selections);
-            view.set_theme(theme, cx);
-            view
+        let old_view = std::mem::replace(
+            &mut self.view,
+            cx.new(|cx| {
+                let mut view = EditorView::new(snapshot.clone(), version, selections.clone());
+                view.set_theme(theme, cx);
+                view
+            }),
+        );
+        // The old text and undo history can be large, so a worker drops them.
+        // The old view lets go of the text first, or it could be the last to.
+        old_view.update(cx, |view, cx| {
+            view.set_buffer(snapshot, version, selections, cx);
         });
+        cx.background_executor()
+            .spawn(async move { drop((old_set, old_editor)) })
+            .detach();
         self.files.path = Some(path);
         self.files.saved = version;
         self.files.open_error = None;
