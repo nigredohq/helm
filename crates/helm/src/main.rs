@@ -5,22 +5,22 @@ use std::{env, process::ExitCode};
 use helm_ui::RunOptions;
 
 fn main() -> ExitCode {
-    let mut args = env::args_os().skip(1);
-    let options = match (args.next(), args.next()) {
-        (None, None) => RunOptions::default(),
-        (Some(arg), None) if arg == "--version" => {
-            println!("helm {}", env!("CARGO_PKG_VERSION"));
-            return ExitCode::SUCCESS;
-        }
-        (Some(arg), None) if arg == "--exit-after-first-frame" => RunOptions {
-            exit_after_first_frame: true,
-            ..RunOptions::default()
-        },
-        _ => {
-            eprintln!("usage: helm [--version | --exit-after-first-frame]");
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    if args == ["--version"] {
+        println!("helm {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    let mut options = RunOptions::default();
+    for arg in args {
+        if arg == "--exit-after-first-frame" {
+            options.exit_after_first_frame = true;
+        } else if options.path.is_none() && !arg.as_encoded_bytes().starts_with(b"-") {
+            options.path = Some(arg.into());
+        } else {
+            eprintln!("usage: helm [--version] [--exit-after-first-frame] [path]");
             return ExitCode::from(2);
         }
-    };
+    }
 
     match helm_ui::run(options) {
         Ok(()) => ExitCode::SUCCESS,

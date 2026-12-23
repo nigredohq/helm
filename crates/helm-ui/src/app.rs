@@ -5,27 +5,34 @@ use std::time::Instant;
 use gpui::{
     App, AppContext, Application, Bounds, Context, Entity, FocusHandle, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled, TitlebarOptions,
-    Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, div, point, px, rgb, size,
+    Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, div, point,
+    prelude::FluentBuilder, px, rgb, size,
 };
-use helm_editor::{Dispatcher, Editor, KeyState, Motion, Request, Resolution, Session};
+use helm_editor::{Dispatcher, Editor, KeyState, Motion, Resolution, Session};
+use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
 use crate::editor_view::EditorView;
+use crate::files::Files;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::save_prompt::{Answer, save_prompt};
 use crate::theme::Theme;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 // The window's layout, in points.
 const TITLE_ROW_HEIGHT: f32 = 36.0;
 /// Between the window's edges and what is in it.
-const GAP: f32 = 12.0;
+pub(crate) const GAP: f32 = 12.0;
 /// Centers macOS's 14 point buttons in the title row.
 const WINDOW_BUTTONS_TOP: f32 = 11.0;
 const TITLE_LEFT: f32 = 88.0;
-const TITLE_SIZE: f32 = 12.0;
+/// Text that isn't code.
+pub(crate) const UI_TEXT_SIZE: f32 = 12.0;
 /// GPUI's name for the macOS system font.
-const TITLE_FONT: &str = ".SystemUIFont";
+pub(crate) const UI_FONT: &str = ".SystemUIFont";
+/// The row under the card, there only while it has something to say.
+const STATUS_ROW_HEIGHT: f32 = 36.0;
 const CARD_RADIUS: f32 = 8.0;
 /// What `border_1` draws.
 const CARD_BORDER: f32 = 1.0;
@@ -37,16 +44,22 @@ const TEXT_LEFT: f32 = 16.0;
 const MIN_WINDOW_HEIGHT: f32 =
     TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
 
-pub(crate) fn run(options: RunOptions) {
+/// Runs the app, and `opened` once its window is open.
+pub(crate) fn run(
+    options: RunOptions,
+    opened: impl FnOnce(WindowHandle<RootView>, &mut App) + 'static,
+) {
     Application::new().run(move |cx| {
-        open_window(cx, "", options);
+        ui_thread::mark();
+        let window = open_window(cx, "", options);
         cx.on_window_closed(|cx| cx.quit()).detach();
         cx.activate(true);
+        opened(window, cx);
     });
 }
 
 /// Opens the same window in the native app and the GPUI test platform, on a
-/// buffer holding `text`. The app's is empty until T-207 loads files.
+/// buffer holding `text`. The app's is empty, and `options.path` replaces it.
 pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> WindowHandle<RootView> {
     let (width, height) = DEFAULT_WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
@@ -81,6 +94,7 @@ pub struct RootView {
     pub(crate) keys: KeyState,
     pub(crate) view: Entity<EditorView<Snapshot>>,
     pub(crate) theme: Theme,
+    pub(crate) files: Files,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -116,9 +130,14 @@ impl RootView {
             root.set_appearance(window.appearance(), cx);
         })
         .detach();
+        let root = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| {
+            root.update(cx, |root, cx| root.should_close(cx))
+                .unwrap_or(true)
+        });
         let theme = theme_for(window.appearance());
 
-        Self {
+        let mut root = Self {
             keys: dispatcher.key_state(),
             dispatcher,
             session: Session::new(),
@@ -130,12 +149,17 @@ impl RootView {
                 view
             }),
             theme,
+            files: Files::new(version),
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
             #[cfg(feature = "test-support")]
             frames: 0,
+        };
+        if options.path.is_some() {
+            root.load(options.path, true, window, cx);
         }
+        root
     }
 
     /// Follows macOS's appearance.
@@ -149,6 +173,19 @@ impl RootView {
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.files.prompt.is_some() {
+            match event.keystroke.key.as_str() {
+                "enter" => self.answer(Answer::Save, window, cx),
+                "escape" => self.answer(Answer::Cancel, window, cx),
+                _ => {}
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if self.files.blocks_keys() {
+            cx.stop_propagation();
+            return;
+        }
         let Some(event) = key_event(&event.keystroke, window.capslock().on) else {
             return;
         };
@@ -168,7 +205,9 @@ impl RootView {
             // The platform may have a use for it.
             Ok((Resolution::Unbound, _)) => return,
             Ok((resolution, requests)) => {
-                requests.into_iter().for_each(carry_out);
+                for request in requests {
+                    self.carry_out(request, window, cx);
+                }
                 if let Resolution::Run(invocation) = resolution
                     && let Some(command) = input::page_command(invocation.command.as_str())
                 {
@@ -232,17 +271,6 @@ fn theme_for(appearance: WindowAppearance) -> Theme {
     }
 }
 
-/// Does what a command asked of the window. Nothing yet: T-207 does the file
-/// requests and T-209 the clipboard.
-fn carry_out(request: Request) {
-    match request {
-        Request::Save { .. }
-        | Request::Close { .. }
-        | Request::Open { .. }
-        | Request::SetClipboard { .. } => {}
-    }
-}
-
 impl Render for RootView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(feature = "test-support")]
@@ -255,6 +283,18 @@ impl Render for RootView {
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
         let view = self.view.clone();
+        let status = self.files.status.clone();
+        // An edit starts a buffer of its own, and the error makes room for it.
+        let open_error = self.files.open_error.clone().filter(|_| !self.modified());
+        let content = match open_error {
+            Some(error) => div()
+                .font_family(UI_FONT)
+                .text_size(px(UI_TEXT_SIZE))
+                .text_color(rgb(self.theme.removed))
+                .child(error)
+                .into_any_element(),
+            None => self.view.clone().into_any_element(),
+        };
         div()
             .size_full()
             .flex()
@@ -270,11 +310,11 @@ impl Render for RootView {
                     .flex()
                     .items_center()
                     .pl(px(TITLE_LEFT))
-                    .font_family(TITLE_FONT)
+                    .font_family(UI_FONT)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(TITLE_SIZE))
+                    .text_size(px(UI_TEXT_SIZE))
                     .text_color(rgb(self.theme.ink))
-                    .child(WINDOW_TITLE),
+                    .child(self.title()),
             )
             .child(
                 div()
@@ -282,7 +322,7 @@ impl Render for RootView {
                     .flex_1()
                     .min_h_0()
                     .mx(px(GAP))
-                    .mb(px(GAP))
+                    .when(status.is_none(), |card| card.mb(px(GAP)))
                     .py(px(TEXT_GAP))
                     .pl(px(TEXT_LEFT))
                     .border_1()
@@ -293,7 +333,25 @@ impl Render for RootView {
                     .on_scroll_wheel(move |event, _, cx| {
                         view.update(cx, |view, cx| view.scroll_wheel(event, cx));
                     })
-                    .child(self.view.clone()),
+                    .child(content),
             )
+            .when_some(status, |root, status| {
+                root.child(
+                    div()
+                        .debug_selector(|| "status-row".into())
+                        .flex_none()
+                        .h(px(STATUS_ROW_HEIGHT))
+                        .flex()
+                        .items_center()
+                        .px(px(GAP))
+                        .font_family(UI_FONT)
+                        .text_size(px(UI_TEXT_SIZE))
+                        .text_color(rgb(self.theme.removed))
+                        .child(div().truncate().child(status)),
+                )
+            })
+            .when_some(self.question(), |root, question| {
+                root.child(save_prompt(question, self.theme, cx))
+            })
     }
 }

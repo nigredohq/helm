@@ -157,7 +157,6 @@ fn files() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_save_writes_the_buffer_in_the_files_format(cx: &mut TestAppContext) {
     for (name, bytes) in files() {
         let mut f = window(cx, Some(&bytes));
@@ -172,7 +171,6 @@ fn a_save_writes_the_buffer_in_the_files_format(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_save_with_no_edits_leaves_the_bytes_unchanged(cx: &mut TestAppContext) {
     for (name, bytes) in files() {
         let mut f = window(cx, Some(&bytes));
@@ -183,7 +181,6 @@ fn a_save_with_no_edits_leaves_the_bytes_unchanged(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn the_first_save_creates_a_missing_file(cx: &mut TestAppContext) {
     let mut f = window(cx, None);
     assert_eq!((f.text(), f.title()), (String::new(), "file.txt".into()));
@@ -193,7 +190,6 @@ fn the_first_save_creates_a_missing_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn the_marker_is_on_from_the_first_edit_to_the_save(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     assert_eq!(f.title(), "file.txt");
@@ -208,7 +204,6 @@ fn the_marker_is_on_from_the_first_edit_to_the_save(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_failed_save_shows_why_and_keeps_the_marker(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -229,7 +224,6 @@ fn a_failed_save_shows_why_and_keeps_the_marker(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn typing_during_a_save_stays_in_the_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b""));
     f.press("a");
@@ -241,7 +235,6 @@ fn typing_during_a_save_stays_in_the_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_save_during_a_save_writes_the_newer_text(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b""));
     f.press("a");
@@ -252,7 +245,6 @@ fn a_save_during_a_save_writes_the_newer_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_save_with_a_path_makes_it_the_buffers_file(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     let other = f.dir.path().join("other.txt");
@@ -266,7 +258,6 @@ fn a_save_with_a_path_makes_it_the_buffers_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_buffer_with_no_file_cant_be_saved_until_it_gets_one(cx: &mut TestAppContext) {
     let mut f = window_on(cx, tempfile::tempdir().expect("temp dir"), None);
     assert_eq!(f.title(), "Helm");
@@ -291,7 +282,6 @@ fn a_buffer_with_no_file_cant_be_saved_until_it_gets_one(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_file_that_doesnt_open_at_launch_shows_why(cx: &mut TestAppContext) {
     for (name, error) in [
         (
@@ -322,7 +312,6 @@ fn a_file_that_doesnt_open_at_launch_shows_why(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn keys_do_nothing_until_the_file_has_loaded(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.view.update_in(f.cx, |view, window, cx| {
@@ -336,7 +325,6 @@ fn keys_do_nothing_until_the_file_has_loaded(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn open_replaces_the_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"one\n"));
     f.press("down");
@@ -357,7 +345,6 @@ fn open_replaces_the_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn open_with_no_path_reloads_the_file(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"one"));
     fs::write(&f.path, "two").expect("write");
@@ -370,7 +357,6 @@ fn open_with_no_path_reloads_the_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn an_open_that_fails_keeps_the_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -388,7 +374,6 @@ fn an_open_that_fails_keeps_the_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn open_asks_about_a_modified_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"one"));
     let other = f.another_file("other.txt", b"two");
@@ -412,7 +397,6 @@ fn open_asks_about_a_modified_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn close_closes_an_unmodified_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.send([CLOSE]);
@@ -423,7 +407,6 @@ fn close_closes_an_unmodified_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_forced_close_drops_the_edits(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -433,7 +416,6 @@ fn a_forced_close_drops_the_edits(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn the_close_button_asks_about_a_modified_buffer(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -446,7 +428,6 @@ fn the_close_button_asks_about_a_modified_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn return_saves_and_closes(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -457,7 +438,6 @@ fn return_saves_and_closes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn escape_cancels_and_typing_doesnt_reach_the_editor(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -474,7 +454,6 @@ fn escape_cancels_and_typing_doesnt_reach_the_editor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn the_prompts_buttons_work(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -501,7 +480,6 @@ fn the_prompts_buttons_work(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn the_prompt_is_centered_a_little_above_the_middle(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -515,7 +493,6 @@ fn the_prompt_is_centered_a_little_above_the_middle(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn a_failed_save_in_the_prompt_keeps_the_window_open(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");
@@ -531,7 +508,6 @@ fn a_failed_save_in_the_prompt_keeps_the_window_open(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-207: not implemented yet"]
 fn closing_waits_for_a_running_save(cx: &mut TestAppContext) {
     let mut f = window(cx, Some(b"text"));
     f.press("x");

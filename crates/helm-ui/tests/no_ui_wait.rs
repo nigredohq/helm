@@ -11,11 +11,6 @@ fn main() {}
 
 #[cfg(target_os = "macos")]
 fn main() {
-    const IGNORED: bool = true;
-    if IGNORED {
-        println!("ignored, T-207: not implemented yet");
-        return;
-    }
     use helm_editor::Request;
     use helm_ui::RunOptions;
     use helm_ui::test_support::{

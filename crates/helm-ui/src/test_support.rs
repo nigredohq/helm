@@ -4,7 +4,9 @@
 //! interface. It exists only with the `test-support` feature, which only
 //! helm-ui's dev-dependency on itself turns on.
 
-use std::thread::ThreadId;
+use std::sync::Mutex;
+use std::thread::{self, ThreadId};
+use std::time::Duration;
 
 use helm_editor::{Binding, KeyState, Request, Selections};
 use helm_text::FileFormat;
@@ -93,63 +95,92 @@ pub fn bind(view: &mut RootView, keys: &str, command: &str) {
 /// as [`crate::run`] does. Once the window is open, runs `test` on the UI
 /// thread and exits with code 0 when it ends. A panic in it, or 30 s without
 /// an end, fails the process.
-pub fn run_app<F>(_options: RunOptions, _test: F) -> !
+pub fn run_app<F>(options: RunOptions, test: F) -> !
 where
     F: AsyncFnOnce(gpui::WindowHandle<RootView>, &mut gpui::AsyncApp) + 'static,
 {
-    todo!()
+    thread::spawn(|| {
+        thread::sleep(Duration::from_secs(30));
+        eprintln!("the test didn't end within 30 s");
+        std::process::exit(1);
+    });
+    crate::app::run(options, |window, cx| {
+        cx.spawn(async move |cx| {
+            test(window, cx).await;
+            std::process::exit(0);
+        })
+        .detach();
+    });
+    panic!("the app quit before the test ended");
 }
 
 /// Waits, without blocking the UI thread, until `done` says so.
 pub async fn wait_until(
-    _window: gpui::WindowHandle<RootView>,
-    _cx: &mut gpui::AsyncApp,
-    _done: impl Fn(&RootView) -> bool,
+    window: gpui::WindowHandle<RootView>,
+    cx: &mut gpui::AsyncApp,
+    done: impl Fn(&RootView) -> bool,
 ) {
-    todo!()
+    while !window
+        .read_with(cx, |view, _| done(view))
+        .expect("the window is open")
+    {
+        let tick = Duration::from_millis(5);
+        cx.background_executor().timer(tick).await;
+    }
+}
+
+static FILE_CALLS: Mutex<Vec<(&'static str, ThreadId)>> = Mutex::new(Vec::new());
+
+/// Notes that this thread is about to run the file call `call`.
+pub(crate) fn record(call: &'static str) {
+    let mut calls = FILE_CALLS.lock().expect("no test panics while it holds it");
+    calls.push((call, thread::current().id()));
 }
 
 /// Every load and save so far in this process, with the thread it ran on.
 pub fn file_calls() -> Vec<(&'static str, ThreadId)> {
-    todo!()
+    FILE_CALLS
+        .lock()
+        .expect("no test panics while it holds it")
+        .clone()
 }
 
 /// Has the window carry out `request`, as if a command had made it.
 pub fn request(
-    _view: &mut RootView,
-    _request: Request,
-    _window: &mut gpui::Window,
-    _cx: &mut gpui::Context<RootView>,
+    view: &mut RootView,
+    request: Request,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<RootView>,
 ) {
-    todo!()
+    view.carry_out(request, window, cx);
 }
 
 /// The title row's text.
-pub fn title(_view: &RootView) -> String {
-    todo!()
+pub fn title(view: &RootView) -> String {
+    view.title()
 }
 
 /// Whether the buffer has unsaved changes.
-pub fn modified(_view: &RootView) -> bool {
-    todo!()
+pub fn modified(view: &RootView) -> bool {
+    view.modified()
 }
 
 /// The status row's text, if the row is there.
-pub fn status(_view: &RootView) -> Option<&str> {
-    todo!()
+pub fn status(view: &RootView) -> Option<&str> {
+    view.files.status.as_ref().map(AsRef::as_ref)
 }
 
 /// Why the file the window was opened with didn't open.
-pub fn open_error(_view: &RootView) -> Option<&str> {
-    todo!()
+pub fn open_error(view: &RootView) -> Option<&str> {
+    view.files.open_error.as_ref().map(AsRef::as_ref)
 }
 
 /// The question in the save prompt, if it is open.
-pub fn question(_view: &RootView) -> Option<String> {
-    todo!()
+pub fn question(view: &RootView) -> Option<String> {
+    view.question()
 }
 
 /// The BOM and line breaks the buffer is saved with.
-pub fn file_format(_view: &RootView) -> FileFormat {
-    todo!()
+pub fn file_format(view: &RootView) -> FileFormat {
+    view.editor.format()
 }

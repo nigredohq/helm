@@ -39,7 +39,6 @@ fn assert_draws_a_frame(path: &Path) {
 }
 
 #[test]
-#[ignore = "T-207: not implemented yet"]
 fn an_existing_file_opens() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("file.txt");
@@ -50,7 +49,6 @@ fn an_existing_file_opens() {
 }
 
 #[test]
-#[ignore = "T-207: not implemented yet"]
 fn a_missing_file_opens_and_is_not_created() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("missing.txt");
@@ -59,7 +57,6 @@ fn a_missing_file_opens_and_is_not_created() {
 }
 
 #[test]
-#[ignore = "T-207: not implemented yet"]
 fn a_directory_opens_the_window() {
     let dir = tempfile::tempdir().expect("temp dir");
     assert_draws_a_frame(dir.path());
@@ -68,7 +65,6 @@ fn a_directory_opens_the_window() {
 /// Nothing writes to the pipe, so its load never ends. A first frame that
 /// waited for the load would never come.
 #[test]
-#[ignore = "T-207: not implemented yet"]
 fn the_first_frame_does_not_wait_for_the_load() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("pipe");
@@ -78,7 +74,6 @@ fn the_first_frame_does_not_wait_for_the_load() {
 }
 
 #[test]
-#[ignore = "T-207: not implemented yet"]
 fn a_second_path_is_a_usage_error() {
     assert_eq!(helm(&[OsStr::new("a"), OsStr::new("b")]), Some(2));
 }

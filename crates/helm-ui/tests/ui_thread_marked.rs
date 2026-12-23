@@ -10,11 +10,6 @@ fn main() {}
 
 #[cfg(target_os = "macos")]
 fn main() {
-    const IGNORED: bool = true;
-    if IGNORED {
-        println!("ignored, T-212: not implemented yet");
-        return;
-    }
     use gpui::Keystroke;
     use helm_project::ui_thread;
     use helm_ui::RunOptions;
