@@ -106,6 +106,9 @@ mod editor_view;
 mod files;
 
 #[cfg(target_os = "macos")]
+mod ime;
+
+#[cfg(target_os = "macos")]
 mod input;
 
 #[cfg(target_os = "macos")]
