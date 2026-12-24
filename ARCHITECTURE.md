@@ -81,7 +81,7 @@ flowchart TB
 
 ## How a keypress becomes text
 
-Everything from the key event to the redraw is built and tested. Input methods, the mouse and carrying out `Request`s arrive later in Phase 2 (T-207 to T-209).
+Everything from the key event to the redraw is built and tested. `helm-ui` carries out the `Save`, `Close` and `Open` requests. Input methods, the mouse and the clipboard arrive later in Phase 2 (T-208 and T-209).
 
 ```mermaid
 sequenceDiagram
@@ -108,7 +108,7 @@ sequenceDiagram
 
 ## Threads and processes
 
-This is the design for Phases 2 to 7. Only the snapshot and version machinery exists today.
+This is the design for Phases 2 to 7. Today `helm-ui` loads and saves files this way, on GPUI's background executor, and a debug build panics if `helm-project`'s `load` or `save` runs on the UI thread. The rest comes with its phase.
 
 The UI thread never waits (NF-9). Parsing, LSP traffic, search, git, file IO and agent traffic run on worker threads. Each worker reads a snapshot, never the live buffer, and sends its result back tagged with the version it read. The UI thread drops a result whose version is stale. Language servers, the user's shell and ACP agents run as child processes, so their memory and model calls never live in Helm's process.
 

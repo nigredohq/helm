@@ -3,7 +3,7 @@
 
 use helm_editor::{
     Binding, Command, CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers, Motion,
-    vscode,
+    Request, vscode,
 };
 
 /// A command that moves the cursors by one viewport (T-206).
@@ -74,6 +74,23 @@ pub(crate) fn dispatcher() -> Dispatcher {
         let binding = Binding::run(command.keys, command.id).expect("valid keys");
         keymap.bind(binding).expect("the binding names no mode");
     }
+    registry
+        .register(Command {
+            id: "ui.save".into(),
+            title: "Save",
+            // What Vim's `:w` asks for, so both keymaps save the same way.
+            run: |cx| {
+                cx.requests.push(Request::Save {
+                    path: None,
+                    force: false,
+                });
+                Ok(())
+            },
+        })
+        .expect("a valid id, registered once");
+    keymap
+        .bind(Binding::run("cmd-s", "ui.save").expect("valid keys"))
+        .expect("the binding names no mode");
     Dispatcher::new(registry, keymap)
 }
 

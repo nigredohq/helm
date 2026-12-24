@@ -9,6 +9,8 @@ fn the_themes_have_the_canvas_colors() {
         surface: 0xffffff,
         line: 0xc9d7de,
         ink: 0x16242c,
+        muted: 0x526773,
+        removed: 0xb3372b,
         selection: 0xc9e0ec,
     };
     let dark = Theme {
@@ -16,6 +18,8 @@ fn the_themes_have_the_canvas_colors() {
         surface: 0x1c1f21,
         line: 0x363c40,
         ink: 0xd9dddf,
+        muted: 0x98a1a6,
+        removed: 0xe58377,
         selection: 0x2c3f4b,
     };
     assert_eq!(Theme::LIGHT, light);

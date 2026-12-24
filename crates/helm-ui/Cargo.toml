@@ -35,3 +35,15 @@ gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 helm-ui = { path = ".", features = ["test-support"] }
+# T-207: temporary directories for the save tests. Already in Cargo.lock.
+tempfile = "=3.27.0"
+
+# T-207: these two run the real app, which needs the process's main thread.
+# The test harness runs tests on other threads.
+[[test]]
+name = "no_ui_wait"
+harness = false
+
+[[test]]
+name = "ui_thread_marked"
+harness = false

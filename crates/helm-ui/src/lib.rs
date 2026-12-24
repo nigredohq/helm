@@ -15,8 +15,7 @@
 //!
 //! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
 //! size, centred on the main display. Helm draws its title row, with macOS's
-//! window buttons on top. The editor view is in a card below it, on an empty
-//! buffer until T-207 loads files.
+//! window buttons on top. The editor view is in a card below it.
 //!
 //! # The editor view (T-204)
 //!
@@ -51,6 +50,26 @@
 //! macOS's appearance. A shaped line holds its color, so a change of theme
 //! shapes the visible lines again.
 //!
+//! # Opening, saving and closing a file (T-207)
+//!
+//! The window holds one buffer. It opens at once on an empty one, and
+//! [`RunOptions::path`]'s text replaces that when a worker has loaded it.
+//! `helm_project::file` does every load and save, on GPUI's background
+//! executor. Keys do nothing while a file loads, since its text would replace
+//! what they typed.
+//!
+//! Every save is a `helm_editor::Request::Save`, from Cmd+S or from Vim's
+//! `:w`. It writes a snapshot, so typing goes on meanwhile. The buffer is
+//! modified when its version isn't the one last loaded or saved. Undoing back
+//! to the saved text gives a new version, so the marker stays on.
+//!
+//! Requests run one at a time, in the order they came, and the first that
+//! fails drops the rest. Closing, or opening another file, therefore waits for
+//! the saves before it, and then asks if the buffer is still modified.
+//!
+//! [`run`] marks the main thread with `helm_project::ui_thread::mark`, so in a
+//! debug build a load or save on it panics.
+//!
 //! # The first-frame callback
 //!
 //! With [`RunOptions::exit_after_first_frame`] set, the root view uses GPUI
@@ -66,9 +85,13 @@
 //! ends the process from inside that call with exit code 0. So on macOS,
 //! [`run`] does not return once the app has started: the process ends when
 //! the app quits.
+//!
+//! macOS can also quit the app itself, from the Dock or at logout. GPUI 0.2.2
+//! has no way to refuse that, so it loses unsaved changes without asking.
 
 use std::error::Error;
 use std::fmt;
+use std::path::PathBuf;
 
 pub mod layout;
 pub mod theme;
@@ -80,7 +103,13 @@ mod app;
 mod editor_view;
 
 #[cfg(target_os = "macos")]
+mod files;
+
+#[cfg(target_os = "macos")]
 mod input;
+
+#[cfg(target_os = "macos")]
+mod save_prompt;
 
 #[cfg(all(target_os = "macos", feature = "test-support"))]
 #[doc(hidden)]
@@ -93,8 +122,12 @@ pub const WINDOW_TITLE: &str = "Helm";
 pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024.0, 768.0);
 
 /// What [`run`] does. Only std and Helm types.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunOptions {
+    /// The file to open. A path that doesn't exist opens an empty buffer, and
+    /// the first save creates the file. `None` opens an empty buffer with no
+    /// file. A relative path is relative to the working directory.
+    pub path: Option<PathBuf>,
     /// Quit with exit code 0 as soon as the first frame has been drawn. NF-3's
     /// startup measurement times this. See the crate docs for the exact
     /// moment.
@@ -128,7 +161,7 @@ impl Error for RunError {}
 pub fn run(options: RunOptions) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
-        app::run(options);
+        app::run(options, |_, _| {});
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]

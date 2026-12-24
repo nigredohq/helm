@@ -1,0 +1,332 @@
+//! Opening, saving and closing the window's one file (T-207).
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+
+use gpui::{AppContext, Context, SharedString, Window};
+use helm_editor::{Editor, Request};
+use helm_project::file::{self, FileError};
+use helm_text::{Buffer, BufferSet, FileFormat, Version};
+
+use crate::WINDOW_TITLE;
+use crate::app::RootView;
+use crate::editor_view::EditorView;
+use crate::save_prompt::Answer;
+
+/// What a worker is doing for the window. One thing at a time.
+enum Work {
+    Load,
+    Save,
+}
+
+/// The window's file, and the requests being carried out on it.
+///
+/// Requests run in the order they came, each once the one before it is done.
+/// The first that fails drops the rest, so a failed `:wq` closes nothing.
+pub(crate) struct Files {
+    /// The buffer's file, or `None` if it has none yet.
+    path: Option<PathBuf>,
+    /// The buffer's version when it was last loaded or saved.
+    saved: Version,
+    running: Option<Work>,
+    /// The requests waiting for `running` or for the prompt's answer.
+    queue: VecDeque<Request>,
+    /// The request the open save prompt asks about.
+    pub(crate) prompt: Option<Request>,
+    /// Why the file Helm was started with didn't open. The view shows it
+    /// until the first edit.
+    pub(crate) open_error: Option<SharedString>,
+    /// Why the last save or open failed.
+    pub(crate) status: Option<SharedString>,
+}
+
+impl Files {
+    pub(crate) fn new(saved: Version) -> Self {
+        Self {
+            path: None,
+            saved,
+            running: None,
+            queue: VecDeque::new(),
+            prompt: None,
+            open_error: None,
+            status: None,
+        }
+    }
+
+    /// Whether an edit made now could be lost: a load is about to replace the
+    /// buffer, or the window will leave it once the saves are done.
+    pub(crate) fn blocks_keys(&self) -> bool {
+        matches!(self.running, Some(Work::Load))
+            || self
+                .queue
+                .iter()
+                .any(|r| !matches!(r, Request::Save { .. }))
+    }
+}
+
+impl RootView {
+    fn version(&self) -> Version {
+        self.set
+            .version(self.editor.buffer())
+            .expect("the editor's buffer is in the set")
+    }
+
+    /// Whether the buffer has changed since it was last loaded or saved.
+    pub(crate) fn modified(&self) -> bool {
+        self.version() != self.files.saved
+    }
+
+    /// The title row's text.
+    pub(crate) fn title(&self) -> String {
+        let path = self.files.path.as_deref();
+        let name = path.map_or_else(|| WINDOW_TITLE.to_owned(), file_name);
+        if self.modified() {
+            format!("{name} •")
+        } else {
+            name
+        }
+    }
+
+    /// The question the save prompt asks, if it is open.
+    pub(crate) fn question(&self) -> Option<String> {
+        let to = self.files.prompt.as_ref()?;
+        let name = self.files.path.as_deref().map_or_else(
+            || "Save changes".to_owned(),
+            |path| format!("Save changes to {}", file_name(path)),
+        );
+        Some(match to {
+            Request::Open {
+                path: Some(path), ..
+            } => format!("{name} before opening {}?", file_name(path)),
+            Request::Open { path: None, .. } => format!("{name} before reloading?"),
+            _ => format!("{name} before closing?"),
+        })
+    }
+
+    /// Does what one command asked of the window, after what is still to do.
+    pub(crate) fn carry_out(
+        &mut self,
+        requests: impl IntoIterator<Item = Request>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for request in requests {
+            // T-209 does the clipboard. Holding Cmd+S down needs one more
+            // save, not one per repeat.
+            if !matches!(request, Request::SetClipboard { .. })
+                && self.files.queue.back() != Some(&request)
+            {
+                self.files.queue.push_back(request);
+            }
+        }
+        self.run_queue(window, cx);
+    }
+
+    /// Starts the requests that can run now.
+    fn run_queue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        while self.files.running.is_none() && self.files.prompt.is_none() {
+            let Some(request) = self.files.queue.pop_front() else {
+                return;
+            };
+            match request {
+                Request::Save { path, .. } => self.save(path, window, cx),
+                Request::Close { force: false } | Request::Open { force: false, .. }
+                    if self.modified() =>
+                {
+                    self.files.prompt = Some(request);
+                    cx.notify();
+                }
+                Request::Close { .. } => {
+                    window.remove_window();
+                    return;
+                }
+                Request::Open { path, .. } => self.load(path, false, window, cx),
+                Request::SetClipboard { .. } => {}
+            }
+        }
+    }
+
+    /// Shows why a request failed and drops the ones after it.
+    fn failed(&mut self, error: String, cx: &mut Context<Self>) {
+        self.files.status = Some(error.into());
+        self.files.queue.clear();
+        cx.notify();
+    }
+
+    /// Whether the window's close button may close it now. If not, it asks as
+    /// [`Request::Close`] does. A load needn't end first, because the buffer
+    /// it replaces has nothing to lose.
+    pub(crate) fn should_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.files.prompt.is_some() {
+            return false;
+        }
+        let saving = matches!(self.files.running, Some(Work::Save));
+        if !saving && self.files.queue.is_empty() && !self.modified() {
+            return true;
+        }
+        self.carry_out([Request::Close { force: false }], window, cx);
+        false
+    }
+
+    /// Starts loading `path`, or the buffer's own file when `None`. `launch`
+    /// says it is the file Helm was started with.
+    pub(crate) fn load(
+        &mut self,
+        path: Option<PathBuf>,
+        launch: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let reload = path.is_none() || path == self.files.path;
+        self.files.status = None;
+        cx.notify();
+        let Some(path) = path.or_else(|| self.files.path.clone()) else {
+            return self.failed("Couldn't reload: this buffer has no file name".into(), cx);
+        };
+        self.files.running = Some(Work::Load);
+        let load = cx.background_executor().spawn({
+            let path = path.clone();
+            async move {
+                #[cfg(feature = "test-support")]
+                crate::test_support::record("load");
+                // Building the buffer takes time in a large file too.
+                file::load(&path).map(|loaded| (Buffer::from(loaded.text.as_str()), loaded.format))
+            }
+        });
+        cx.spawn_in(window, async move |root, cx| {
+            let loaded = load.await;
+            // It fails only if the window has closed.
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.files.running = None;
+                match loaded {
+                    Ok((buffer, format)) => root.show(buffer, format, path, cx),
+                    Err(FileError::NotFound) if !reload => {
+                        root.show(Buffer::from(""), FileFormat::default(), path, cx);
+                    }
+                    Err(error) => {
+                        let error = format!("Couldn't open {}: {error}", file_name(&path));
+                        if launch {
+                            root.files.open_error = Some(error.into());
+                            root.files.queue.clear();
+                        } else {
+                            root.failed(error, cx);
+                        }
+                    }
+                }
+                cx.notify();
+                root.run_queue(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Replaces the window's buffer with `buffer`, the text of `path`.
+    fn show(&mut self, buffer: Buffer, format: FileFormat, path: PathBuf, cx: &mut Context<Self>) {
+        // A new set, because a set keeps every buffer it was given.
+        let mut set = BufferSet::new();
+        let id = set.add(buffer);
+        let old_editor = std::mem::replace(&mut self.editor, Editor::new(id, format));
+        let old_set = std::mem::replace(&mut self.set, set);
+        self.keys.cancel();
+        let snapshot = self.set.snapshot(id).expect("just added");
+        let version = snapshot.version();
+        let selections = self.editor.selections().clone();
+        let theme = self.theme;
+        let old_view = std::mem::replace(
+            &mut self.view,
+            cx.new(|cx| {
+                let mut view = EditorView::new(snapshot.clone(), version, selections.clone());
+                view.set_theme(theme, cx);
+                view
+            }),
+        );
+        // The old text and undo history can be large, so a worker drops them.
+        // The old view lets go of the text first, or it could be the last to.
+        old_view.update(cx, |view, cx| {
+            view.set_buffer(snapshot, version, selections, cx);
+        });
+        cx.background_executor()
+            .spawn(async move { drop((old_set, old_editor)) })
+            .detach();
+        self.files.path = Some(path);
+        self.files.saved = version;
+        self.files.open_error = None;
+    }
+
+    /// Starts saving the buffer to `path`, or to its own file when `None`.
+    fn save(&mut self, path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        self.files.status = None;
+        cx.notify();
+        let Some(path) = path.or_else(|| self.files.path.clone()) else {
+            return self.failed("Couldn't save: this buffer has no file name".into(), cx);
+        };
+        let snapshot = self
+            .set
+            .snapshot(self.editor.buffer())
+            .expect("the editor's buffer is in the set");
+        let version = snapshot.version();
+        let format = self.editor.format();
+        self.files.running = Some(Work::Save);
+        let save = cx.background_executor().spawn({
+            let path = path.clone();
+            async move {
+                #[cfg(feature = "test-support")]
+                crate::test_support::record("save");
+                file::save(&path, &snapshot.to_string(), format)
+            }
+        });
+        cx.spawn_in(window, async move |root, cx| {
+            let saved = save.await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.files.running = None;
+                match saved {
+                    Ok(_) => {
+                        root.files.path = Some(path);
+                        root.files.saved = version;
+                        root.files.open_error = None;
+                    }
+                    Err(error) => {
+                        let error = format!("Couldn't save {}: {error}", file_name(&path));
+                        root.failed(error, cx);
+                    }
+                }
+                cx.notify();
+                root.run_queue(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Closes the save prompt and does what `answer` says.
+    pub(crate) fn answer(&mut self, answer: Answer, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(mut asked) = self.files.prompt.take() else {
+            return;
+        };
+        cx.notify();
+        match answer {
+            Answer::Cancel => self.files.queue.clear(),
+            Answer::DontSave => {
+                if let Request::Close { force } | Request::Open { force, .. } = &mut asked {
+                    *force = true;
+                }
+                self.files.queue.push_front(asked);
+            }
+            Answer::Save => {
+                self.files.queue.push_front(asked);
+                self.files.queue.push_front(Request::Save {
+                    path: None,
+                    force: false,
+                });
+            }
+        }
+        self.run_queue(window, cx);
+    }
+}
+
+/// `path`'s last part, or all of it if it has none, as `/` doesn't.
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}

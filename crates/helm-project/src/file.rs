@@ -3,9 +3,9 @@
 //! [`load`] is the one way Helm reads a file into text, and [`save`] the one
 //! way it writes a buffer back. Both are plain blocking functions that take
 //! std types only. They know nothing of threads, GPUI or editors, and they
-//! don't pick a thread: callers run them on a worker (NF-9). `helm` calls
-//! [`load`] in T-203 and `helm-ui` calls both in T-207. T-212 adds the
-//! debug check that the caller is not the UI thread.
+//! don't pick a thread: callers run them on a worker (NF-9), as `helm-ui`
+//! does. In a debug build both panic on a thread marked with
+//! [`ui_thread::mark`].
 //!
 //! # Exact bytes (ED-7)
 //!
@@ -44,6 +44,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use helm_text::{DecodeError, FileFormat};
+
+use crate::ui_thread;
 
 /// A file's text and its [`FileFormat`], as [`load`] returns them.
 ///
@@ -121,7 +123,12 @@ impl From<io::Error> for FileError {
 /// [`FileError::PermissionDenied`] if it can't be read,
 /// [`FileError::Decode`] if its bytes aren't UTF-8, and [`FileError::Io`]
 /// for any other IO error.
+///
+/// # Panics
+///
+/// In a debug build, on the UI thread ([`ui_thread::mark`]).
 pub fn load(path: &Path) -> Result<Loaded, FileError> {
+    ui_thread::assert_not("file::load");
     let bytes = fs::read(path)?;
     let decoded = FileFormat::decode(&bytes).map_err(FileError::Decode)?;
     Ok(Loaded {
@@ -144,7 +151,12 @@ pub fn load(path: &Path) -> Result<Loaded, FileError> {
 /// [`FileError::PermissionDenied`] if the directory or the target doesn't
 /// allow the write, and [`FileError::Io`] for any other IO error. Never
 /// [`FileError::Decode`].
+///
+/// # Panics
+///
+/// In a debug build, on the UI thread ([`ui_thread::mark`]).
 pub fn save(path: &Path, text: &str, format: FileFormat) -> Result<usize, FileError> {
+    ui_thread::assert_not("file::save");
     let (target, permissions) = save_target(path)?;
     let bytes = format.encode(text);
     let (temp, mut file) = create_temp(&target)?;
