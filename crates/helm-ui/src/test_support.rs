@@ -196,6 +196,7 @@ pub fn file_format(view: &RootView) -> FileFormat {
 }
 
 /// The marked text, if an input method is composing.
-pub fn marked(_view: &RootView, _cx: &gpui::App) -> Option<String> {
-    todo!()
+pub fn marked(view: &RootView, cx: &gpui::App) -> Option<String> {
+    let marked = view.view.read(cx).marked()?;
+    Some(marked.text.clone())
 }

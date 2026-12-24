@@ -116,7 +116,6 @@ impl Fixture<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn composing_changes_the_buffer_only_on_commit(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.press("right");
@@ -139,7 +138,6 @@ fn composing_changes_the_buffer_only_on_commit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn part_of_the_marked_text_can_be_replaced(cx: &mut TestAppContext) {
     let mut f = open(cx, "😀 ");
     f.press("end");
@@ -155,7 +153,6 @@ fn part_of_the_marked_text_can_be_replaced(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn the_caret_goes_where_the_input_method_puts_it(cx: &mut TestAppContext) {
     let mut f = open(cx, "😀");
     f.press("end");
@@ -167,7 +164,6 @@ fn the_caret_goes_where_the_input_method_puts_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn a_dead_key_composes_an_accent(cx: &mut TestAppContext) {
     let mut f = open(cx, "caf");
     f.press("end");
@@ -180,7 +176,6 @@ fn a_dead_key_composes_an_accent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn text_replaces_a_range_at_every_cursor(cx: &mut TestAppContext) {
     let mut f = open(cx, "😀:s\n😀:s");
     f.press("end alt-cmd-down");
@@ -197,7 +192,6 @@ fn text_replaces_a_range_at_every_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn ranges_are_in_utf16(cx: &mut TestAppContext) {
     let content = "a😀b\r\nc";
     let mut f = open(cx, content);
@@ -222,7 +216,6 @@ fn ranges_are_in_utf16(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn escape_cancels(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("a");
@@ -237,7 +230,6 @@ fn escape_cancels(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn losing_focus_cancels(cx: &mut TestAppContext) {
     let mut f = open(cx, "text");
     // GPUI's test platform opens a window without activating it.
@@ -253,7 +245,6 @@ fn losing_focus_cancels(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn a_commit_goes_to_every_cursor_in_one_undo_step(cx: &mut TestAppContext) {
     let mut f = open(cx, "a\nb\nc");
     f.press("alt-cmd-down alt-cmd-down");
@@ -269,7 +260,6 @@ fn a_commit_goes_to_every_cursor_in_one_undo_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn a_commit_replaces_the_selection(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two");
     f.press("shift-alt-right");
@@ -282,7 +272,6 @@ fn a_commit_replaces_the_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn ending_the_marking_keeps_the_text(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.mark(None, "にほ");
@@ -293,7 +282,6 @@ fn ending_the_marking_keeps_the_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn while_text_is_marked_keys_go_to_the_input_method(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.press("right");
@@ -309,7 +297,6 @@ fn while_text_is_marked_keys_go_to_the_input_method(cx: &mut TestAppContext) {
 /// An input method starts composing with a key that would type, so it has to
 /// get that key first. A key with a binding never reaches it.
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn a_key_that_types_goes_to_the_input_method(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.key_down("n");
@@ -322,7 +309,6 @@ fn a_key_that_types_goes_to_the_input_method(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn the_candidate_window_goes_under_the_text(cx: &mut TestAppContext) {
     let content = "a日b\n".repeat(200);
     let mut f = open(cx, &content);
@@ -353,7 +339,6 @@ fn the_candidate_window_goes_under_the_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn the_save_prompt_takes_no_text(cx: &mut TestAppContext) {
     let mut f = open(cx, "");
     f.press("a");
@@ -368,7 +353,6 @@ fn the_save_prompt_takes_no_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 fn a_file_that_is_loading_takes_no_text(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("file.txt");
@@ -391,7 +375,6 @@ fn a_file_that_is_loading_takes_no_text(cx: &mut TestAppContext) {
 /// GPUI's test window has no picker and panics when asked for one, which
 /// shows that the key gets that far.
 #[gpui::test]
-#[ignore = "T-208: not implemented yet"]
 #[should_panic(expected = "not implemented")]
 fn ctrl_cmd_space_opens_the_emoji_picker(cx: &mut TestAppContext) {
     let f = open(cx, "");

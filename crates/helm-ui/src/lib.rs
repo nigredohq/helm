@@ -26,15 +26,30 @@
 //! # Keyboard input (T-205)
 //!
 //! Every key-down becomes a `helm_editor::KeyEvent` and goes through one
-//! `Dispatcher` with VS Code's keymap. A key the dispatcher handles stops
-//! there, so the platform doesn't insert its text a second time. Losing the
-//! window's focus drops a half-typed chord.
+//! `Dispatcher` with VS Code's keymap. A key bound to a command stops there.
+//! A key that only types goes on to macOS, and its text comes back as the
+//! next section says. Losing the window's focus drops a half-typed chord.
 //!
 //! GPUI 0.2.2 calls the key-down handler first for a key that types text, and
 //! for any key with Ctrl or Fn. Another key with no text, such as an arrow or
 //! Cmd+Z, goes to macOS's input context first. So does every key while an
 //! input method is composing. The input context can keep the key, and otherwise
-//! the handler gets it. T-208 builds on that order.
+//! the handler gets it.
+//!
+//! # Composed text (T-208)
+//!
+//! The root view is GPUI's input handler, so macOS types into Helm through
+//! its input methods, dead keys, accent menu and emoji picker. While one of
+//! them composes, the marked text is only in the editor view, drawn over the
+//! text at every cursor. A commit is one dispatch of a key event with the
+//! text, on a key no keymap binds. So it goes in at every cursor in one undo
+//! step, and a mode that doesn't type drops it.
+//!
+//! macOS counts in UTF-16 units and knows one selection, so it gets the
+//! primary one. A range it replaces is moved to every other cursor.
+//!
+//! Escape, losing focus and the close button drop the marked text. GPUI 0.2.2
+//! can't tell the input method, which may keep its own copy.
 //!
 //! # Scrolling (T-206)
 //!
