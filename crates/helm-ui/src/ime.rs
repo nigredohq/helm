@@ -12,6 +12,7 @@ use helm_text::{Buffer, TextBuffer};
 
 use crate::app::RootView;
 use crate::editor_view::Marked;
+use crate::layout::without_line_break;
 
 /// The key committed text comes with. No keyboard has it, so no keymap binds
 /// it, and the dispatcher types the text if the mode types.
@@ -20,9 +21,13 @@ const COMMIT_KEY: Key = Key::Char(char::REPLACEMENT_CHARACTER);
 const IN_TEXT: &str = "the selections are in the buffer's text";
 
 impl RootView {
-    /// Drops the text being composed, if any. The buffer never had it.
+    /// Drops the text being composed, if any. The buffer never had it, and
+    /// the selections go back to what they were.
     pub(crate) fn cancel_marked(&mut self, cx: &mut Context<Self>) {
-        self.view.update(cx, |view, cx| view.set_marked(None, cx));
+        if let Some(marked) = self.view.update(cx, |view, cx| view.set_marked(None, cx)) {
+            self.editor.set_selections(marked.selections);
+            self.show_changes(cx);
+        }
     }
 
     fn buffer(&self) -> &Buffer {
@@ -95,6 +100,10 @@ impl RootView {
         let (mut start, mut end) = (units(old.start, range.start), units(old.end, range.end));
         if marked {
             (start, end) = (start.min(0), end.max(0));
+            if range.end < old.start || range.start > old.end {
+                // It would take in what is between it and the marked text.
+                (start, end) = (0, 0);
+            }
         }
         if (start, end) != (0, 0) {
             self.grow_selections(start, end);
@@ -103,11 +112,19 @@ impl RootView {
     }
 
     /// Moves the start and the end of every selection by that many UTF-16
-    /// units.
+    /// units. macOS asked for the primary one's. The others stay on their
+    /// lines, so none takes in a line break.
     fn grow_selections(&mut self, start: isize, end: isize) {
         let buffer = self.buffer();
         let old = self.editor.selections();
-        let grown = old.as_slice().iter().map(|selection| {
+        // `byte` moved into the text of the line that `from` is on.
+        let on_line = |byte: usize, from| {
+            let line = buffer.byte_to_line(from).expect(IN_TEXT);
+            let start = buffer.line_to_byte(line).expect(IN_TEXT);
+            let text = buffer.line(line).expect(IN_TEXT);
+            byte.clamp(start, start + without_line_break(&text).len())
+        };
+        let grown = old.as_slice().iter().enumerate().map(|(i, selection)| {
             let at = |byte: usize, by| {
                 let utf16 = buffer.byte_to_utf16(byte).expect(IN_TEXT);
                 utf16.saturating_add_signed(by)
@@ -115,7 +132,11 @@ impl RootView {
             let from = at(selection.start(), start);
             let to = at(selection.end(), end).max(from);
             let bytes = to_bytes(buffer, from..to);
-            Selection::new(bytes.start, bytes.end)
+            if i == old.primary_index() {
+                return Selection::new(bytes.start, bytes.end);
+            }
+            let start = on_line(bytes.start, selection.start());
+            Selection::new(start, on_line(bytes.end, selection.end()).max(start))
         });
         let grown =
             Selections::new(grown.collect(), old.primary_index()).expect("as many as there were");
@@ -143,12 +164,13 @@ impl EntityInputHandler for RootView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
-        let mut range = to_utf16(&self.composed(cx), self.replaced(cx));
+        let mut bytes = self.replaced(cx);
         let mut reversed = self.editor.selections().primary().is_reversed();
         if let Some(marked) = self.view.read(cx).marked() {
-            range = range.start + marked.selected.start..range.start + marked.selected.end;
+            bytes = bytes.start + marked.selected.start..bytes.start + marked.selected.end;
             reversed = false;
         }
+        let range = to_utf16(&self.composed(cx), bytes);
         Some(UTF16Selection { range, reversed })
     }
 
@@ -176,12 +198,12 @@ impl EntityInputHandler for RootView {
         if !self.takes_text() {
             return;
         }
-        let composed = self.compose(range, text, cx);
-        self.cancel_marked(cx);
-        if let Some((text, _)) = composed {
-            let key = Keystroke::new(COMMIT_KEY, Modifiers::NONE);
-            self.dispatch(&KeyEvent::with_text(key, text), window, cx);
-        }
+        let Some((text, _)) = self.compose(range, text, cx) else {
+            return self.cancel_marked(cx);
+        };
+        self.view.update(cx, |view, cx| view.set_marked(None, cx));
+        let key = Keystroke::new(COMMIT_KEY, Modifiers::NONE);
+        self.dispatch(&KeyEvent::with_text(key, text), window, cx);
     }
 
     /// Marks `text`. `selected` counts from its start.
@@ -196,6 +218,10 @@ impl EntityInputHandler for RootView {
         if !self.takes_text() {
             return;
         }
+        let selections = match self.view.read(cx).marked() {
+            Some(marked) => marked.selections.clone(),
+            None => self.editor.selections().clone(),
+        };
         let Some((all, start)) = self.compose(range, text, cx) else {
             return self.cancel_marked(cx);
         };
@@ -208,10 +234,14 @@ impl EntityInputHandler for RootView {
             None => start + text.len()..start + text.len(),
         };
         let marked = Marked {
-            cursor: selected.end,
-            selected: to_utf16(&units, selected),
             text: all,
+            selected,
+            selections,
         };
+        // It takes the place of the editor, and the text has to show.
+        if self.files.open_error.take().is_some() {
+            cx.notify();
+        }
         // The selections may have grown.
         self.show_changes(cx);
         self.view.update(cx, |view, cx| {

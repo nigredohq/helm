@@ -52,10 +52,10 @@ pub struct EditorView<B> {
 /// Text an input method is composing (T-208). The buffer doesn't have it.
 pub(crate) struct Marked {
     pub(crate) text: String,
-    /// What the input method selects in `text`, in UTF-16 units.
+    /// The bytes of `text` the input method selects. The cursor is at the end.
     pub(crate) selected: Range<usize>,
-    /// Where the cursor goes in `text`, in bytes.
-    pub(crate) cursor: usize,
+    /// The editor's selections before the composition, for a cancel.
+    pub(crate) selections: Selections,
 }
 
 /// One line, shaped.
@@ -114,12 +114,16 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         self.marked.as_ref()
     }
 
-    /// Shows `marked` as the text being composed.
-    pub(crate) fn set_marked(&mut self, marked: Option<Marked>, cx: &mut Context<Self>) {
+    /// Shows `marked` as the text being composed, and returns what was.
+    pub(crate) fn set_marked(
+        &mut self,
+        marked: Option<Marked>,
+        cx: &mut Context<Self>,
+    ) -> Option<Marked> {
         if self.marked.is_some() || marked.is_some() {
-            self.marked = marked;
             cx.notify();
         }
+        std::mem::replace(&mut self.marked, marked)
     }
 
     /// Where the bytes `range` of `text` are in the window, as far as its
@@ -183,11 +187,18 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         }
     }
 
-    /// Scrolls the primary cursor into view if it isn't.
+    /// Scrolls the primary cursor into view if it isn't. While text is marked,
+    /// the cursor is in that, at the selection's start.
     pub(crate) fn show_cursor(&mut self, cx: &mut Context<Self>) {
+        let primary = self.selections.primary();
+        let cursor = if self.marked.is_some() {
+            primary.start()
+        } else {
+            primary.head
+        };
         let line = self
             .buffer
-            .byte_to_line(self.selections.primary().head)
+            .byte_to_line(cursor)
             .expect("the selections are in the buffer's text");
         let len_lines = self.buffer.len_lines();
         let scroll = self
@@ -278,7 +289,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         if let Some(marked) = &self.marked {
             // Over the text, where the commit will put it.
             let text = marked.shape(self.theme.ink, window);
-            let cursor = text.x_for_index(marked.cursor);
+            let cursor = text.x_for_index(marked.selected.end);
             let all = self.selections.as_slice().iter();
             let starts = all.map(|selection| Selection::cursor(selection.start()));
             let starts = Selections::new(starts.collect(), self.selections.primary_index())

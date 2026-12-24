@@ -30,4 +30,6 @@ For each of the US and ABC Extended layouts:
 
 - [ ] Ctrl+Cmd+Space opens the picker, and a click on an emoji types it at every cursor.
 - [ ] Scroll to the middle of a long file, click nothing, and compose. The view scrolls to the cursor, and the candidates show under the text.
+- [ ] Select the whole of a long file and compose. The view goes to the top, where the text will be.
+- [ ] Ctrl+Option+A, and Ctrl+Q then `b`, type no control character. The second types one `b`.
 - [ ] The marked text and its underline read well in light and in dark.

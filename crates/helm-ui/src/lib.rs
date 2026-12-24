@@ -46,7 +46,8 @@
 //! step, and a mode that doesn't type drops it.
 //!
 //! macOS counts in UTF-16 units and knows one selection, so it gets the
-//! primary one. A range it replaces is moved to every other cursor.
+//! primary one. A range it replaces moves to every other cursor, and stays on
+//! that cursor's line.
 //!
 //! Escape, losing focus and the close button drop the marked text. GPUI 0.2.2
 //! can't tell the input method, which may keep its own copy.
