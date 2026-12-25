@@ -22,13 +22,13 @@ env:
   CODE_PATHS: '^(crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|\.github/workflows/ci\.yml$)'
 
 jobs:
-  test:
-    name: test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # Decides whether `test` has Rust steps to run, before `test` asks for a
+  # macOS runner.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -48,27 +48,54 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+  # A PR with no code runs both of these on Linux, where they only report
+  # success. GitHub is short of macOS arm64 runners and cancels a job that
+  # waits 15 minutes for one, which fails this required check.
+  test:
+    name: test (${{ matrix.os }})
+    needs: changes
+    # Without this, a failed `changes` job would skip `test`, and a skipped
+    # job counts as passing.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || matrix.os }}
+    env:
+      CODE: ${{ needs.changes.outputs.code }}
+    steps:
+      - name: Check the changes job
+        run: |
+          if [ "$CODE" != true ] && [ "$CODE" != false ]; then
+            echo "::error::The changes job finished with result: ${{ needs.changes.result }}"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7.0.1
+        if: env.CODE == 'true'
+
       # rustup reads rust-toolchain.toml, so this installs the pinned
       # version and its components instead of the runner's default Rust.
       - name: Install Rust toolchain
-        if: steps.diff.outputs.code == 'true'
+        if: env.CODE == 'true'
         run: |
           rustup toolchain install
           rustup show
 
       - uses: Swatinem/rust-cache@v2.9.3
-        if: steps.diff.outputs.code == 'true'
+        if: env.CODE == 'true'
 
       - name: cargo fmt
-        if: steps.diff.outputs.code == 'true'
+        if: env.CODE == 'true'
         run: cargo fmt --all --check
 
       - name: cargo clippy
-        if: steps.diff.outputs.code == 'true'
+        if: env.CODE == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: cargo test
-        if: steps.diff.outputs.code == 'true'
+        if: env.CODE == 'true'
         run: cargo test --workspace --locked
 
   cargo-deny:
