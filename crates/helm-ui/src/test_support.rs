@@ -98,15 +98,23 @@ pub fn bind(view: &mut RootView, keys: &str, command: &str) {
 
 /// Runs the real app on this thread, which must be the process's main one,
 /// as [`crate::run`] does. Once the window is open, runs `test` on the UI
-/// thread and exits with code 0 when it ends. A panic in it, or 5 minutes
+/// thread and exits with code 0 when it ends. A panic in it, or 30 seconds
 /// without an end, fails the process.
 pub fn run_app<F>(options: RunOptions, test: F) -> !
 where
     F: AsyncFnOnce(gpui::WindowHandle<RootView>, &mut gpui::AsyncApp) + 'static,
 {
-    thread::spawn(|| {
-        thread::sleep(Duration::from_secs(300));
-        eprintln!("the test didn't end within 5 minutes");
+    run_app_within(Duration::from_secs(30), options, test)
+}
+
+/// Does what [`run_app`] does, with `limit` in place of its 30 seconds.
+pub fn run_app_within<F>(limit: Duration, options: RunOptions, test: F) -> !
+where
+    F: AsyncFnOnce(gpui::WindowHandle<RootView>, &mut gpui::AsyncApp) + 'static,
+{
+    thread::spawn(move || {
+        thread::sleep(limit);
+        eprintln!("the test didn't end within {limit:?}");
         std::process::exit(1);
     });
     crate::app::run(options, |window, cx| {

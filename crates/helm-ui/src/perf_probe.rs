@@ -21,9 +21,9 @@ pub(crate) use mac::start;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Script {
     /// Types [`KEYS`] keys at one cursor, at the start of the middle line, one
-    /// for each frame the display asks for. A
-    /// sample is from a key entering GPUI's dispatch to the end of the paint
-    /// that shows its result.
+    /// for each frame the display asks for. A sample is from a key entering
+    /// GPUI's dispatch to the end of the paint that shows its result. It
+    /// leaves out the observers GPUI runs after the callback.
     Type,
     /// Scrolls to the end and back by one line a step, and then by 20. A
     /// sample is one frame, from the start of GPUI's draw to its end.
@@ -107,10 +107,19 @@ impl Report {
 }
 
 /// Opens `path`, runs `script` on it, prints the report's JSON to stdout and
-/// exits. Exits with code 1 if the file didn't open.
+/// exits. Exits with code 1 if the file isn't there, doesn't open or is too
+/// short to scroll.
+///
+/// The display asks for no frame while the screen is locked or the window is
+/// hidden, so the run then waits until it shows again.
 pub fn run(script: Script, path: PathBuf) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
+        // Helm opens a path that isn't there as an empty file.
+        if !path.is_file() {
+            eprintln!("{} isn't a file", path.display());
+            std::process::exit(1);
+        }
         let options = crate::RunOptions {
             path: Some(path),
             ..crate::RunOptions::default()
@@ -228,6 +237,8 @@ mod mac {
             };
             if more {
                 window.on_next_frame(|window, cx| self.step(window, cx));
+            } else if self.report.samples.is_empty() {
+                (self.done)(Err("the file fits in the window".to_owned()));
             } else {
                 (self.done)(Ok(self.report));
             }
