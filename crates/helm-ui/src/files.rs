@@ -111,11 +111,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         for request in requests {
-            // T-209 does the clipboard. Holding Cmd+S down needs one more
-            // save, not one per repeat.
-            if !matches!(request, Request::SetClipboard { .. })
-                && self.files.queue.back() != Some(&request)
-            {
+            if let Request::SetClipboard { text } = request {
+                // It has nothing to wait for, and can't fail.
+                self.set_clipboard(text, cx);
+            } else if self.files.queue.back() != Some(&request) {
+                // Holding Cmd+S down needs one more save, not one per repeat.
                 self.files.queue.push_back(request);
             }
         }

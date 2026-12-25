@@ -20,13 +20,44 @@ use crate::theme::Theme;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
 pub fn open_window(cx: &mut gpui::App, options: RunOptions) -> gpui::WindowHandle<RootView> {
-    crate::app::open_window(cx, "", options)
+    test_window(cx, "", options)
 }
 
 /// Opens the app's window on a buffer holding `text`, with one cursor at its
 /// start.
 pub fn open_window_on(cx: &mut gpui::App, text: &str) -> gpui::WindowHandle<RootView> {
-    crate::app::open_window(cx, text, RunOptions::default())
+    test_window(cx, text, RunOptions::default())
+}
+
+fn test_window(
+    cx: &mut gpui::App,
+    text: &str,
+    options: RunOptions,
+) -> gpui::WindowHandle<RootView> {
+    let window = crate::app::open_window(cx, text, options);
+    window
+        .update(cx, |view, _, _| view.clipboard.test_count = Some(0))
+        .expect("the window is open");
+    window
+}
+
+/// Puts `text` on the clipboard as another app does.
+pub fn copy_elsewhere(view: &mut RootView, text: &str, cx: &mut gpui::Context<RootView>) {
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_owned()));
+    let count = view.clipboard.test_count.as_mut();
+    *count.expect("a test window") += 1;
+}
+
+/// The text of the session's `+` register, as Vim's `"+p` puts it.
+pub fn clipboard_register(view: &RootView) -> Option<String> {
+    let register = view.session.register('+')?;
+    Some(register.text(view.editor.format().newline().as_str()))
+}
+
+/// Switches the window to Vim's keymap, in normal mode.
+pub fn use_vim(view: &mut RootView) {
+    view.dispatcher.set_keymap(helm_editor::vim::keymap());
+    view.keys = view.dispatcher.key_state();
 }
 
 /// How many times GPUI has drawn the root view so far.
@@ -199,19 +230,4 @@ pub fn file_format(view: &RootView) -> FileFormat {
 pub fn marked(view: &RootView, cx: &gpui::App) -> Option<String> {
     let marked = view.view.read(cx).marked()?;
     Some(marked.text.clone())
-}
-
-/// Puts `text` on the clipboard as another app does.
-pub fn copy_elsewhere(_view: &mut RootView, _text: &str, _cx: &mut gpui::Context<RootView>) {
-    todo!("T-209")
-}
-
-/// The text of the session's `+` register, as Vim's `"+p` puts it.
-pub fn clipboard_register(_view: &RootView) -> Option<String> {
-    todo!("T-209")
-}
-
-/// Switches the window to Vim's keymap, in normal mode.
-pub fn use_vim(_view: &mut RootView) {
-    todo!("T-209")
 }

@@ -14,6 +14,7 @@ use helm_editor::{
 use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
+use crate::clipboard::Clipboard;
 use crate::editor_view::EditorView;
 use crate::files::Files;
 use crate::input::{self, PageCommand, key_event};
@@ -90,7 +91,8 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
 pub struct RootView {
     /// One per app, as is `session`. The app has one window.
     pub(crate) dispatcher: Dispatcher,
-    session: Session,
+    pub(crate) session: Session,
+    pub(crate) clipboard: Clipboard,
     pub(crate) set: BufferSet,
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
@@ -123,7 +125,9 @@ impl RootView {
         let focus = cx.focus_handle();
         window.focus(&focus);
         cx.observe_window_activation(window, |root, window, cx| {
-            if !window.is_window_active() {
+            if window.is_window_active() {
+                root.refresh_clipboard(cx);
+            } else {
                 root.keys.cancel();
                 root.cancel_marked(cx);
             }
@@ -144,6 +148,7 @@ impl RootView {
             keys: dispatcher.key_state(),
             dispatcher,
             session: Session::new(),
+            clipboard: Clipboard::default(),
             set,
             editor,
             view: cx.new(|cx| {
@@ -198,6 +203,7 @@ impl RootView {
             }
             return;
         }
+        self.refresh_clipboard(cx);
         let Some(event) = key_event(&down.keystroke, window.capslock().on) else {
             return;
         };
@@ -247,6 +253,8 @@ impl RootView {
                         self.page(command, cx);
                     } else if id == input::EMOJI_PICKER {
                         window.show_character_palette();
+                    } else if id == input::PASTE {
+                        self.paste(cx);
                     }
                 }
             }
@@ -288,19 +296,28 @@ impl RootView {
     /// If the text or the selections differ from what the view has, redraws
     /// and scrolls the primary cursor into view.
     pub(crate) fn show_changes(&self, cx: &mut Context<Self>) {
+        if self.show_selections(cx) {
+            self.view.update(cx, |view, cx| view.show_cursor(cx));
+        }
+    }
+
+    /// If the text or the selections differ from what the view has, redraws.
+    /// Returns whether they did.
+    pub(crate) fn show_selections(&self, cx: &mut Context<Self>) -> bool {
         let snapshot = self
             .set
             .snapshot(self.editor.buffer())
             .expect("the editor's buffer is in the set");
         let version = snapshot.version();
         let selections = self.editor.selections();
-        if !self.view.read(cx).shows(version, selections) {
-            let selections = selections.clone();
-            self.view.update(cx, |view, cx| {
-                view.set_buffer(snapshot, version, selections, cx);
-                view.show_cursor(cx);
-            });
+        if self.view.read(cx).shows(version, selections) {
+            return false;
         }
+        let selections = selections.clone();
+        self.view.update(cx, |view, cx| {
+            view.set_buffer(snapshot, version, selections, cx);
+        });
+        true
     }
 }
 

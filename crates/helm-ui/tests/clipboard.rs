@@ -63,7 +63,6 @@ fn one_megabyte() -> String {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_megabyte_round_trips_byte_for_byte(cx: &mut TestAppContext) {
     let content = one_megabyte();
     assert!(content.len() > 1_000_000);
@@ -77,7 +76,6 @@ fn a_megabyte_round_trips_byte_for_byte(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn several_selections_are_joined_with_the_files_newline(cx: &mut TestAppContext) {
     for newline in ["\n", "\r\n"] {
         let mut f = open(cx, &format!("ab{newline}cd{newline}"));
@@ -88,7 +86,6 @@ fn several_selections_are_joined_with_the_files_newline(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_copy_with_only_cursors_takes_whole_lines(cx: &mut TestAppContext) {
     for newline in ["\n", "\r\n"] {
         let mut f = open(cx, &format!("one{newline}two{newline}three"));
@@ -103,7 +100,6 @@ fn a_copy_with_only_cursors_takes_whole_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_cut_undoes_in_one_step_with_its_selections(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab\ncd\n");
     f.press("x backspace cmd-alt-down shift-right");
@@ -120,7 +116,6 @@ fn a_cut_undoes_in_one_step_with_its_selections(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_cut_with_only_cursors_takes_whole_lines(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\r\ntwo\r\nthree");
     f.press("right cmd-alt-down cmd-x");
@@ -134,7 +129,6 @@ fn a_cut_with_only_cursors_takes_whole_lines(cx: &mut TestAppContext) {
 
 /// Shift+Right does nothing at the end of the text, so one cursor stays.
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn cursors_beside_a_selection_copy_and_cut_nothing(cx: &mut TestAppContext) {
     let mut f = open(cx, "abcd\n");
     f.press("cmd-alt-down shift-right cmd-x");
@@ -144,7 +138,6 @@ fn cursors_beside_a_selection_copy_and_cut_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_paste_goes_in_at_every_cursor_in_one_step(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab\ncd\n");
     f.copy_elsewhere("1\r\n2");
@@ -165,7 +158,6 @@ fn a_paste_goes_in_at_every_cursor_in_one_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn an_empty_clipboard_pastes_nothing(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.press("shift-right cmd-v");
@@ -175,7 +167,6 @@ fn an_empty_clipboard_pastes_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_request_sets_the_clipboard_and_the_register(cx: &mut TestAppContext) {
     let f = open(cx, "ab");
     let to_set = Request::SetClipboard {
@@ -189,7 +180,6 @@ fn a_request_sets_the_clipboard_and_the_register(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_copy_in_another_app_is_seen_before_the_next_key(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.press("cmd-c");
@@ -204,7 +194,6 @@ fn a_copy_in_another_app_is_seen_before_the_next_key(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn the_clipboard_is_read_only_when_its_count_changes(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.copy_elsewhere("first");
@@ -216,7 +205,6 @@ fn the_clipboard_is_read_only_when_its_count_changes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_window_that_becomes_active_looks_at_the_clipboard(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab");
     f.cx.deactivate_window();
