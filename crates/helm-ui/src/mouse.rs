@@ -185,7 +185,7 @@ impl RootView {
         };
         let to = match drag.unit {
             // A visual selection covers the character the mouse is on.
-            Unit::Char if self.is_visual() => self.on_line(byte, char_at),
+            Unit::Char if self.is_visual() => self.char_on(byte, false),
             Unit::Char => byte..byte,
             Unit::Word => self.on_line(byte, dragged_word),
             Unit::Line => self.whole_line(byte),
@@ -219,19 +219,36 @@ impl RootView {
 
     /// The character a visual selection started on, which stays selected.
     fn visual_anchor(&self, selection: &Selection) -> Range<usize> {
-        let text = self.buffer().slice(selection.range()).expect(IN_TEXT);
-        if selection.is_reversed() {
-            let len = match text.chars().next_back() {
-                Some(_) if text.ends_with("\r\n") => 2,
-                char => char.map_or(0, char::len_utf8),
-            };
-            selection.anchor - len..selection.anchor
+        let anchor = selection.anchor;
+        if !selection.is_reversed() {
+            return self.char_on(anchor, true);
+        }
+        let line = self.whole_line(anchor);
+        if line.start == anchor {
+            // The line break before it.
+            let line = self.buffer().byte_to_line(anchor).expect(IN_TEXT) - 1;
+            let text = self.buffer().line(line).expect(IN_TEXT);
+            return anchor - (text.len() - without_line_break(&text).len())..anchor;
+        }
+        let before = self.buffer().slice(line.start..anchor).expect(IN_TEXT);
+        let char = before.chars().next_back();
+        anchor - char.map_or(0, char::len_utf8)..anchor
+    }
+
+    /// The character at `byte`. At the end of a line's text it is the line
+    /// break if `line_break` or if the line is empty, and otherwise nothing.
+    fn char_on(&self, byte: usize, line_break: bool) -> Range<usize> {
+        let line = self.whole_line(byte);
+        let text = self.buffer().slice(line.clone()).expect(IN_TEXT);
+        let column = byte - line.start;
+        let len = without_line_break(&text).len();
+        if column < len {
+            let char = text[column..].chars().next();
+            byte..byte + char.map_or(0, char::len_utf8)
+        } else if line_break || len == 0 {
+            byte..line.end
         } else {
-            let len = match text.chars().next() {
-                Some(_) if text.starts_with("\r\n") => 2,
-                char => char.map_or(0, char::len_utf8),
-            };
-            selection.anchor..selection.anchor + len
+            byte..byte
         }
     }
 
@@ -243,10 +260,4 @@ impl RootView {
         let next = (line + 1 < buffer.len_lines()).then(|| buffer.line_to_byte(line + 1));
         start..next.map_or(buffer.len_bytes(), |next| next.expect(IN_TEXT))
     }
-}
-
-/// The character at byte column `column` of `line`, or nothing at its end.
-fn char_at(line: &str, column: usize) -> Range<usize> {
-    let char = line[column..].chars().next();
-    column..column + char.map_or(0, char::len_utf8)
 }

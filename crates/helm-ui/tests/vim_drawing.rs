@@ -381,6 +381,25 @@ fn a_shift_click_extends_a_visual_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_shift_click_takes_in_an_empty_line_and_keeps_its_anchor(cx: &mut TestAppContext) {
+    for (line_break, end) in [("\n", 4), ("\r\n", 6)] {
+        let mut f = open(cx, &format!("ab{line_break}{line_break}cd"));
+        let empty = 2 + line_break.len();
+        f.press("v");
+        f.click_with(empty, 1.0, Modifiers::shift());
+        let stored = f.read(|view| selections(view).primary());
+        assert_eq!((stored.anchor, stored.head), (0, end));
+        assert_eq!(f.cursors(), [(1, 0..0)]);
+        // From the empty line up, its line break stays selected.
+        f.press("escape v");
+        f.click_with(0, 1.0, Modifiers::shift());
+        f.click_with(1, 1.0, Modifiers::shift());
+        let stored = f.read(|view| selections(view).primary());
+        assert_eq!((stored.anchor, stored.head), (end, 1));
+    }
+}
+
+#[gpui::test]
 fn the_smallest_window_scrolls_to_the_end(cx: &mut TestAppContext) {
     let mut f = open(cx, &"abc\n".repeat(50));
     f.cx.simulate_resize(size(px(400.0), px(90.0)));
