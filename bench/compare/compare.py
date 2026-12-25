@@ -308,12 +308,8 @@ class Zed(Editor):
 
 class Helm(Editor):
     key, name = "helm", "Helm"
-    # Given a folder, Helm opens a window that shows an error. Given a file, it
-    # names the file in the title row it draws, and its window title for macOS,
-    # which is all winwatch can read, stays "Helm".
-    skips = {"folder": "can't open a folder yet",
-             "10k_lines": "window title doesn't name the file",
-             "10mb": "window title doesn't name the file"}
+    # Given a folder, Helm opens a window that shows an error.
+    skips = {"folder": "can't open a folder yet"}
 
     def available(self):
         return "" if HELM_BIN.exists() else f"{HELM_BIN} not found; run ./run.sh, which builds it"

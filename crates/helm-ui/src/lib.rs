@@ -13,9 +13,9 @@
 //!
 //! # The window
 //!
-//! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
-//! size, centred on the main display. Helm draws its title row, with macOS's
-//! window buttons on top. The editor view is in a card below it.
+//! One window, [`DEFAULT_WINDOW_SIZE`] points in size, centred on the main
+//! display. Its title for macOS is the file's name, or [`WINDOW_TITLE`] if it
+//! has no file. Helm draws its title row, with macOS's window buttons on top. The editor view is in a card below it.
 //!
 //! # The editor view (T-204)
 //!
@@ -123,7 +123,7 @@ mod save_prompt;
 #[doc(hidden)]
 pub mod test_support;
 
-/// The window's title.
+/// The window's title while it has no file.
 pub const WINDOW_TITLE: &str = "Helm";
 
 /// The window's default content size in points, width then height.

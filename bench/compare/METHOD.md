@@ -80,7 +80,7 @@ A flagged metric has `"high_variance": true` and a `"high_variance_reason"` in t
 - **One machine, local numbers.** These are local measurements on one Mac, with whatever else that Mac runs. They are not CI numbers and are not `bench-compare` results. The load columns in the JSON show how busy the machine was.
 - **8 GB machines swap.** On an 8 GB Mac, VS Code's tree near 1 GiB plus the rest of the system pushes macOS to compress and swap memory. That moves every editor's times, and it shrinks RSS most: macOS can swap out an idle editor's pages, so its RSS falls while its footprint, which counts compressed and swapped pages, stays. Each launch records the swap in use and the memory pressure level (1 normal, 2 warning, 4 critical) at the end of its watch, and the results file keeps them. Compare RSS only between runs on machines with no swap in use. RSCode's benchmark also records the compressor size, which this script doesn't.
 - **Helm can't open a folder yet.** Folders come in Phase 4. Until then the script skips that scenario for Helm, and those cells say so.
-- **Helm's file scenarios are skipped.** The script knows that a file is open when the window's title names it. Helm draws the name in its own title row, and the title macOS sees stays "Helm" (T-214). Khakha decides whether that changes.
+- **Helm names the file when its text is ready.** Its window opens on an empty buffer, and the title gets the file's name once a worker has loaded the text. The next frame draws it. A file that doesn't open leaves the title as it was.
 
 ## Not measured
 
