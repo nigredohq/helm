@@ -1,6 +1,6 @@
 //! The Helm binary: startup, settings file and wiring the crates together.
 
-use std::{env, process::ExitCode};
+use std::{env, path::PathBuf, process::ExitCode};
 
 use helm_ui::RunOptions;
 
@@ -10,7 +10,10 @@ fn main() -> ExitCode {
         println!("helm {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    let mut options = RunOptions::default();
+    let mut options = RunOptions {
+        settings: settings_path(),
+        ..RunOptions::default()
+    };
     for arg in args {
         if arg == "--exit-after-first-frame" {
             options.exit_after_first_frame = true;
@@ -29,4 +32,12 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The settings file, in `$XDG_CONFIG_HOME` or else in `~/.config`.
+fn settings_path() -> Option<PathBuf> {
+    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    let config = config.filter(|path| path.is_absolute());
+    let config = config.or_else(|| Some(env::home_dir()?.join(".config")))?;
+    Some(config.join("helm/settings.toml"))
 }

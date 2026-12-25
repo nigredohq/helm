@@ -1,11 +1,12 @@
 //! Cut, copy and paste with macOS's clipboard (T-209).
 
-use gpui::{ClipboardItem, Context};
-use helm_editor::{CommandContext, CommandError, Request, Selection, Selections};
+use gpui::{ClipboardItem, Context, Window};
+use helm_editor::{CommandContext, CommandError, KeyEvent, Request, Selection, Selections};
 use helm_text::TextBuffer;
 use objc2_app_kit::NSPasteboard;
 
 use crate::app::RootView;
+use crate::ime::commit_key;
 
 const IN_TEXT: &str = "the selections are in the buffer's text";
 
@@ -49,11 +50,17 @@ impl RootView {
         self.session.set_clipboard(Some(text));
     }
 
-    /// Types what is on the clipboard at every cursor, as one undo step.
-    pub(crate) fn paste(&mut self, cx: &mut Context<Self>) {
+    /// Types what is on the clipboard at every cursor, as one undo step, or its
+    /// first line into Vim's command line.
+    pub(crate) fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(text) = clipboard_text(cx).filter(|text| !text.is_empty()) else {
             return;
         };
+        if self.keys.line().is_some() {
+            let line = text.lines().next().unwrap_or_default();
+            self.dispatch(&KeyEvent::with_text(commit_key(), line), window, cx);
+            return;
+        }
         self.editor.end_undo_group();
         self.editor
             .insert(&mut self.set, &text)

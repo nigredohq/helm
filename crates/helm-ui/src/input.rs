@@ -2,8 +2,8 @@
 //! dispatcher they go through (T-205).
 
 use helm_editor::{
-    Binding, Command, CommandFn, CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers,
-    Motion, Request, vscode,
+    Binding, Command, CommandFn, CommandRegistry, Dispatcher, Key, KeyEvent, Keymap, Keystroke,
+    Modifiers, Motion, Request, vim, vscode,
 };
 
 use crate::clipboard;
@@ -56,23 +56,23 @@ pub(crate) const EMOJI_PICKER: &str = "ui.emoji_picker";
 /// Types what is on the clipboard (T-209).
 pub(crate) const PASTE: &str = "ui.paste";
 
+const CUT: &str = "ui.cut";
+
 /// The page command with id `id`, if it is one.
 pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
     PAGE_COMMANDS.iter().find(|command| command.id == id)
 }
 
-/// The app's one dispatcher, with VS Code's keymap.
+/// A command only `helm-ui` can run: its id, its title, its keys, and what it
+/// runs.
 ///
-/// Commands only `helm-ui` can run go here: register each on the registry
-/// under a `ui.` id, and bind it on this copy of the keymap with
-/// `Keymap::bind`. A command's function can't reach the window, so one that
-/// needs it does nothing there, and `RootView` carries it out by its id after
-/// the dispatch.
-pub(crate) fn dispatcher() -> Dispatcher {
-    let mut registry = CommandRegistry::with_vim_commands();
-    let mut keymap = vscode::keymap();
-    let commands = PAGE_COMMANDS
-        .iter()
+/// A command's function can't reach the window, so one that needs it does
+/// nothing there, and `RootView` carries it out by its id after the dispatch.
+type UiCommand = (&'static str, &'static str, &'static str, CommandFn);
+
+fn ui_commands() -> impl Iterator<Item = UiCommand> {
+    let pages = PAGE_COMMANDS.iter();
+    pages
         .map(|command| (command.id, command.title, command.keys))
         .chain([
             (EMOJI_PICKER, "Emoji and symbols", "ctrl-cmd-space"),
@@ -80,10 +80,23 @@ pub(crate) fn dispatcher() -> Dispatcher {
         ])
         .map(|(id, title, keys)| (id, title, keys, (|_| Ok(())) as CommandFn))
         .chain([
-            ("ui.cut", "Cut", "cmd-x", clipboard::cut as CommandFn),
+            (CUT, "Cut", "cmd-x", clipboard::cut as CommandFn),
             ("ui.copy", "Copy", "cmd-c", clipboard::copy),
-        ]);
-    for (id, title, keys, run) in commands {
+            // What Vim's `:w` asks for, so both keymaps save the same way.
+            ("ui.save", "Save", "cmd-s", |cx| {
+                cx.requests.push(Request::Save {
+                    path: None,
+                    force: false,
+                });
+                Ok(())
+            }),
+        ])
+}
+
+/// The app's one dispatcher, with VS Code's keymap.
+pub(crate) fn dispatcher() -> Dispatcher {
+    let mut registry = CommandRegistry::with_vim_commands();
+    for (id, title, _, run) in ui_commands() {
         registry
             .register(Command {
                 id: id.into(),
@@ -91,27 +104,25 @@ pub(crate) fn dispatcher() -> Dispatcher {
                 run,
             })
             .expect("a valid id, registered once");
-        let binding = Binding::run(keys, id).expect("valid keys");
-        keymap.bind(binding).expect("the binding names no mode");
     }
-    registry
-        .register(Command {
-            id: "ui.save".into(),
-            title: "Save",
-            // What Vim's `:w` asks for, so both keymaps save the same way.
-            run: |cx| {
-                cx.requests.push(Request::Save {
-                    path: None,
-                    force: false,
-                });
-                Ok(())
-            },
-        })
-        .expect("a valid id, registered once");
+    Dispatcher::new(registry, keymap(false))
+}
+
+/// Vim's keymap or VS Code's, with the keys of `helm-ui`'s own commands.
+pub(crate) fn keymap(vim: bool) -> Keymap {
+    let mut keymap = if vim { vim::keymap() } else { vscode::keymap() };
+    for (id, _, keys, _) in ui_commands() {
+        let bind = || Binding::run(keys, id).expect("valid keys");
+        keymap.bind(bind()).expect("the binding names no mode");
+        if vim && (id == CUT || id == PASTE) {
+            // The selection is gone, so visual mode ends.
+            for mode in [vim::VISUAL, vim::VISUAL_LINE] {
+                let binding = bind().in_mode(mode).then_mode(vim::NORMAL);
+                keymap.bind(binding).expect("both are Vim's modes");
+            }
+        }
+    }
     keymap
-        .bind(Binding::run("cmd-s", "ui.save").expect("valid keys"))
-        .expect("the binding names no mode");
-    Dispatcher::new(registry, keymap)
 }
 
 /// The key event for a GPUI key-down, or `None` for a key Helm has no name

@@ -5,12 +5,13 @@ use std::time::Instant;
 use gpui::{
     App, AppContext, Application, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
     FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Render, Styled, TitlebarOptions, Window, WindowAppearance,
-    WindowBounds, WindowHandle, WindowOptions, canvas, div, point, prelude::FluentBuilder, px, rgb,
-    size,
+    MouseUpEvent, ParentElement, Render, SharedString, Styled, TitlebarOptions, Window,
+    WindowAppearance, WindowBounds, WindowHandle, WindowOptions, canvas, div, point,
+    prelude::FluentBuilder, px, rgb, size,
 };
 use helm_editor::{
-    Dispatcher, Editor, KeyEvent, KeyState, Motion, Resolution, Session, editor_commands,
+    Dispatcher, Editor, Key, KeyEvent, KeyState, Keystroke, Modifiers, Motion, Resolution, Session,
+    editor_commands,
 };
 use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
@@ -23,6 +24,7 @@ use crate::layout::LINE_HEIGHT;
 use crate::mouse::Drag;
 use crate::save_prompt::{Answer, save_prompt};
 use crate::theme::Theme;
+use crate::vim::SettingsFile;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 // The window's layout, in points.
@@ -37,7 +39,7 @@ pub(crate) const UI_TEXT_SIZE: f32 = 12.0;
 /// GPUI's name for the macOS system font.
 pub(crate) const UI_FONT: &str = ".SystemUIFont";
 /// The row under the card, there only while it has something to say.
-const STATUS_ROW_HEIGHT: f32 = 36.0;
+pub(crate) const STATUS_ROW_HEIGHT: f32 = 36.0;
 const CARD_RADIUS: f32 = 8.0;
 /// What `border_1` draws.
 const CARD_BORDER: f32 = 1.0;
@@ -101,11 +103,16 @@ pub struct RootView {
     pub(crate) view: Entity<EditorView<Snapshot>>,
     pub(crate) theme: Theme,
     pub(crate) files: Files,
+    pub(crate) settings: SettingsFile,
+    /// The keys typed so far of a Vim command that needs more, as typed.
+    pub(crate) typed: String,
+    /// Why the last Vim command line did nothing. The next key clears it.
+    pub(crate) ex_error: Option<SharedString>,
     /// The selection being made with the mouse.
     pub(crate) drag: Option<Drag>,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
-    started: Instant,
+    pub(crate) started: Instant,
     exit_after_first_frame: bool,
     #[cfg(feature = "test-support")]
     pub(crate) frames: usize,
@@ -131,8 +138,9 @@ impl RootView {
         cx.observe_window_activation(window, |root, window, cx| {
             if window.is_window_active() {
                 root.refresh_clipboard(cx);
+                root.read_settings(window, cx);
             } else {
-                root.keys.cancel();
+                root.cancel_keys(cx);
                 root.cancel_marked(cx);
             }
         })
@@ -162,6 +170,9 @@ impl RootView {
             }),
             theme,
             files: Files::new(version),
+            settings: SettingsFile::new(options.settings),
+            typed: String::new(),
+            ex_error: None,
             drag: None,
             focus,
             started: cx.background_executor().now(),
@@ -169,6 +180,7 @@ impl RootView {
             #[cfg(feature = "test-support")]
             frames: 0,
         };
+        root.read_settings(window, cx);
         if options.path.is_some() {
             root.load(options.path, true, window, cx);
         }
@@ -196,7 +208,7 @@ impl RootView {
             cx.stop_propagation();
             return;
         }
-        if self.files.blocks_keys() {
+        if self.blocks_keys() {
             cx.stop_propagation();
             return;
         }
@@ -236,19 +248,7 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        // GPUI's event has no time of its own. The executor's clock is the
-        // system's, and tests can move it.
-        let now = cx.background_executor().now();
-        self.editor.set_time(now.duration_since(self.started));
-        let dispatched = self.dispatcher.dispatch_in(
-            &mut self.keys,
-            event,
-            &[],
-            &mut self.editor,
-            &mut self.set,
-            &mut self.session,
-        );
-        match dispatched {
+        match self.run_key(event, cx) {
             Ok((Resolution::Unbound, _)) => return false,
             Ok((resolution, requests)) => {
                 self.carry_out(requests, window, cx);
@@ -259,7 +259,7 @@ impl RootView {
                     } else if id == input::EMOJI_PICKER {
                         window.show_character_palette();
                     } else if id == input::PASTE {
-                        self.paste(cx);
+                        self.paste(window, cx);
                     }
                 }
             }
@@ -281,13 +281,28 @@ impl RootView {
     /// Moves every cursor by one viewport of lines, and the view with them.
     fn page(&mut self, command: &PageCommand, cx: &mut Context<Self>) {
         let lines = self.view.read(cx).page();
-        for _ in 0..lines {
-            let moved = if command.select {
-                self.editor.extend_selections(&self.set, command.motion)
+        if self.is_visual() {
+            // Vim's own motion, which keeps the character at the anchor
+            // selected when the head goes past it.
+            let motion = if command.motion == Motion::Up {
+                "k"
             } else {
-                self.editor.move_cursors(&self.set, command.motion)
+                "j"
             };
-            moved.expect("the editor's buffer is in the set");
+            for key in format!("{lines}{motion}").chars() {
+                let key = Keystroke::new(Key::Char(key), Modifiers::NONE);
+                self.run_key(&KeyEvent::new(key), cx)
+                    .expect("a motion can't fail");
+            }
+        } else {
+            for _ in 0..lines {
+                let moved = if command.select {
+                    self.editor.extend_selections(&self.set, command.motion)
+                } else {
+                    self.editor.move_cursors(&self.set, command.motion)
+                };
+                moved.expect("the editor's buffer is in the set");
+            }
         }
         let down = lines as f32 * LINE_HEIGHT;
         let delta = if command.motion == Motion::Up {
@@ -345,7 +360,7 @@ impl Render for RootView {
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
         let view = self.view.clone();
-        let status = self.files.status.clone();
+        let status = self.status_row();
         let (root, focus) = (cx.entity(), self.focus.clone());
         let content = match self.files.open_error.clone() {
             Some(error) => div()
@@ -423,21 +438,7 @@ impl Render for RootView {
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .child(content),
             )
-            .when_some(status, |root, status| {
-                root.child(
-                    div()
-                        .debug_selector(|| "status-row".into())
-                        .flex_none()
-                        .h(px(STATUS_ROW_HEIGHT))
-                        .flex()
-                        .items_center()
-                        .px(px(GAP))
-                        .font_family(UI_FONT)
-                        .text_size(px(UI_TEXT_SIZE))
-                        .text_color(rgb(self.theme.removed))
-                        .child(div().truncate().child(status)),
-                )
-            })
+            .when_some(status, ParentElement::child)
             .when_some(self.question(), |root, question| {
                 root.child(save_prompt(question, self.theme, cx))
             })

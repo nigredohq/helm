@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Task, Window};
-use helm_editor::{Selection, Selections};
+use helm_editor::{Key, KeyEvent, Keystroke, Modifiers, Selection, Selections};
 use helm_text::{TextBuffer, Version};
 
 use crate::app::RootView;
@@ -55,10 +55,15 @@ impl RootView {
         if !self.takes_text() || self.files.open_error.is_some() {
             return;
         }
-        self.keys.cancel();
+        self.cancel_keys(cx);
         // Before the marked text goes, which may scroll.
         let byte = self.view.read(cx).hit(event.position, window);
         self.cancel_marked(cx);
+        if !event.modifiers.shift && self.is_visual() {
+            // As in Vim, a click ends visual mode.
+            let escape = Keystroke::new(Key::Escape, Modifiers::NONE);
+            let _ = self.run_key(&KeyEvent::new(escape), cx);
+        }
 
         let unit = match event.click_count {
             0 | 1 => Unit::Char,

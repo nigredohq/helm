@@ -53,7 +53,7 @@ These touch only `helm-editor`, so they can run alongside Phase 2's work, one at
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged: Helm opens one file from the command line, saves it, and asks before dropping unsaved changes, VS Code's keys type and edit in it, the view scrolls and follows the cursor, the window follows macOS's light and dark appearance with the editor in a framed card, and `helm-project` loads and saves files. T-208, input methods, and T-209, the clipboard and the mouse, are in review. The next task is T-211, Vim in the window. T-215 has no spec yet. Arrows point from a task to the tasks that wait for it.
+T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged: Helm opens one file from the command line, saves it, and asks before dropping unsaved changes, VS Code's keys type and edit in it, the view scrolls and follows the cursor, the window follows macOS's light and dark appearance with the editor in a framed card, and `helm-project` loads and saves files. T-208, input methods, T-209, the clipboard and the mouse, T-215, line numbers, and T-211, Vim in the window with the settings file, are in review. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB

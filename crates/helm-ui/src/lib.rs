@@ -33,7 +33,7 @@
 //! # Keyboard input (T-205)
 //!
 //! Every key-down becomes a `helm_editor::KeyEvent` and goes through one
-//! `Dispatcher` with VS Code's keymap. A key bound to a command stops there.
+//! `Dispatcher` with VS Code's or Vim's keymap. A key bound to a command stops there.
 //! A key that only types goes on to macOS, and its text comes back as the
 //! next section says. Losing the window's focus drops a half-typed chord.
 //!
@@ -72,6 +72,20 @@
 //! [`layout::hit_test`] turns a point into a byte, and names no GPUI type. A
 //! click drops a half-typed chord and the marked text, and doesn't scroll the
 //! view. A drag past the top or the bottom does, for as long as it stays there.
+//!
+//! # Vim and the settings file (T-211)
+//!
+//! [`settings::Settings`] is what [`RunOptions::settings`] says. A worker
+//! reads it at launch, each time the window becomes active, and after a save.
+//! Keys do nothing until the first read is done, so none runs in the wrong
+//! keymap. A file that is wrong keeps the last good settings and shows why.
+//!
+//! `vim_mode` picks the keymap. A switch drops a half-typed command and ends
+//! the open undo group. The mode of the window's `KeyState` gives the shape of
+//! the cursors, which [`layout::drawn_cursors`] places. The status row shows
+//! the mode or the command line, the last error, and the keys typed so far.
+//!
+//! `:w path` doesn't replace another file without `!`.
 //!
 //! # Scrolling (T-206)
 //!
@@ -158,6 +172,9 @@ mod mouse;
 #[cfg(target_os = "macos")]
 mod save_prompt;
 
+#[cfg(target_os = "macos")]
+mod vim;
+
 #[cfg(all(target_os = "macos", feature = "test-support"))]
 #[doc(hidden)]
 pub mod test_support;
@@ -179,6 +196,8 @@ pub struct RunOptions {
     /// startup measurement times this. See the crate docs for the exact
     /// moment.
     pub exit_after_first_frame: bool,
+    /// The settings file, which may not exist. `None` means the defaults.
+    pub settings: Option<PathBuf>,
 }
 
 /// Why [`run`] could not run the app.

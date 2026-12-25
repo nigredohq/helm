@@ -16,7 +16,9 @@ use crate::layout::without_line_break;
 
 /// The key committed text comes with. No keyboard has it, so no keymap binds
 /// it, and the dispatcher types the text if the mode types.
-const COMMIT_KEY: Key = Key::Char(char::REPLACEMENT_CHARACTER);
+pub(crate) fn commit_key() -> Keystroke {
+    Keystroke::new(Key::Char(char::REPLACEMENT_CHARACTER), Modifiers::NONE)
+}
 
 const IN_TEXT: &str = "the selections are in the buffer's text";
 
@@ -62,7 +64,7 @@ impl RootView {
 
     /// Whether text can go in now. If not, a key-down does nothing either.
     pub(crate) fn takes_text(&self) -> bool {
-        self.files.prompt.is_none() && !self.files.blocks_keys()
+        self.files.prompt.is_none() && !self.blocks_keys()
     }
 
     /// Puts `new` in the place of `range` of the marked text. Returns all of
@@ -202,8 +204,7 @@ impl EntityInputHandler for RootView {
             return self.cancel_marked(cx);
         };
         self.view.update(cx, |view, cx| view.set_marked(None, cx));
-        let key = Keystroke::new(COMMIT_KEY, Modifiers::NONE);
-        self.dispatch(&KeyEvent::with_text(key, text), window, cx);
+        self.dispatch(&KeyEvent::with_text(commit_key(), text), window, cx);
     }
 
     /// Marks `text`. `selected` counts from its start.
