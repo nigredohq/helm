@@ -131,6 +131,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 pub mod layout;
+pub mod settings;
 pub mod theme;
 
 #[cfg(target_os = "macos")]
