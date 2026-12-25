@@ -40,9 +40,10 @@ const CARD_BORDER: f32 = 1.0;
 const TEXT_GAP: f32 = 10.0;
 /// Inside the card's border, left of the text.
 const TEXT_LEFT: f32 = 16.0;
-/// Room for the title row, the card's frame and one line of text.
+/// Room for the title row, the card's frame, one line of text and the status
+/// row.
 const MIN_WINDOW_HEIGHT: f32 =
-    TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
+    TITLE_ROW_HEIGHT + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT + STATUS_ROW_HEIGHT;
 
 /// Runs the app, and `opened` once its window is open.
 pub(crate) fn run(

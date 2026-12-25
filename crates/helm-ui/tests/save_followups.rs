@@ -1,6 +1,6 @@
 #![cfg(target_os = "macos")]
-//! The three defects found in T-207 after it merged (PR #95), under GPUI's
-//! test support: the save prompt's buttons outside its card, a close button
+//! What was found in T-207 after it merged (PR #95), under GPUI's test
+//! support: a window too short for the error row, the save prompt's buttons outside its card, a close button
 //! refused during a load, and a deleted file opened by another path.
 //!
 //! macOS only. GPUI is a macOS-only dependency, and CI also runs
@@ -12,7 +12,8 @@ use std::path::PathBuf;
 use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 use helm_editor::Request;
 use helm_ui::RunOptions;
-use helm_ui::test_support::{RootView, open_window, requests, status, text};
+use helm_ui::layout::LINE_HEIGHT;
+use helm_ui::test_support::{RootView, open_window, requests, status, text, viewport_height};
 use tempfile::TempDir;
 
 const CLOSE: Request = Request::Close { force: false };
@@ -165,4 +166,27 @@ fn the_prompts_buttons_stay_in_its_card(cx: &mut TestAppContext) {
             assert!(bounds.top() >= px(0.0), "{button} at {width}x{height}");
         }
     }
+}
+
+/// At the minimum height, 114 points, one line still shows above an error,
+/// and the save prompt shows its question.
+#[gpui::test]
+fn the_smallest_window_has_room_for_an_error_and_the_prompt(cx: &mut TestAppContext) {
+    let mut f = window(cx);
+    f.cx.simulate_resize(size(px(800.0), px(114.0)));
+    let directory = Some(f.path(""));
+    f.send([Request::Open {
+        path: directory,
+        force: false,
+    }]);
+    f.finish();
+    assert!(f.cx.debug_bounds("status-row").is_some());
+    assert_eq!(f.view.read_with(f.cx, viewport_height), LINE_HEIGHT);
+
+    f.cx.simulate_keystrokes("x");
+    f.send([CLOSE]);
+    f.finish();
+    let card = f.cx.debug_bounds("save-prompt").expect("it is drawn");
+    // The 20 points above the question are padding.
+    assert!(card.top() >= px(-20.0), "{card:?}");
 }
