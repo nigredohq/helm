@@ -58,6 +58,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2.9.3
         if: steps.diff.outputs.code == 'true'
+        with:
+          # Only main saves a cache, and every PR restores it. GitHub keeps
+          # 10 GB per repo, and one copy per PR went over that.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: cargo fmt
         if: steps.diff.outputs.code == 'true'
@@ -214,7 +218,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
+          # bench-record saves this one on main.
           shared-key: bench
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Builds every bench target on both sides and lists each side's
       # benchmarks as "package target id" lines. This shard takes every
@@ -312,11 +318,6 @@ jobs:
       - name: Install Rust toolchain
         if: env.HAS_HEAD == 'true'
         run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2.9.3
-        if: env.HAS_HEAD == 'true'
-        with:
-          shared-key: bench-compare
 
       - uses: actions/download-artifact@v7.0.0
         if: env.HAS_HEAD == 'true'
@@ -426,6 +427,9 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          # The PR benchmark jobs restore this cache.
+          shared-key: bench
 
       - name: Run benchmarks
         run: |
