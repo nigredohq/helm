@@ -265,8 +265,7 @@ pub fn hit_test<M: Fn(usize) -> f32>(
     Ok(buffer.line_to_byte(line)? + column)
 }
 
-/// How a double-click sorts characters. These are the classes of
-/// [`helm_editor::Motion`]'s word motions.
+/// How a double-click sorts characters.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
     Word,
@@ -274,13 +273,16 @@ enum Class {
     Punctuation,
 }
 
+/// The characters VS Code's `editor.wordSeparators` has by default.
+const PUNCTUATION: &str = "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?";
+
 fn class(char: char) -> Class {
-    if char.is_alphanumeric() || char == '_' {
-        Class::Word
+    if PUNCTUATION.contains(char) {
+        Class::Punctuation
     } else if char.is_whitespace() {
         Class::Blank
     } else {
-        Class::Punctuation
+        Class::Word
     }
 }
 

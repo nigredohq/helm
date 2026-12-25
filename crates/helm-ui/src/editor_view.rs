@@ -158,6 +158,14 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         .expect("the lines are in the buffer's text")
     }
 
+    /// The byte a click at `position` is on. One above or below the viewport,
+    /// in the card's margin, is on a line that shows.
+    pub(crate) fn click(&self, position: Point<Pixels>, window: &Window) -> usize {
+        let top = self.origin.y;
+        let bottom = top + px((self.height - 1.0).max(0.0));
+        self.hit(point(position.x, position.y.clamp(top, bottom)), window)
+    }
+
     /// How far `position` is below the viewport, or above it if less than
     /// zero.
     pub(crate) fn outside(&self, position: Point<Pixels>) -> f32 {

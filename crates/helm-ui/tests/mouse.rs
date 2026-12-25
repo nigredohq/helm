@@ -5,11 +5,13 @@
 //! macOS only. GPUI is a macOS-only dependency, and CI also runs
 //! `cargo test --workspace` on ubuntu-latest.
 
+use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{
     Bounds, Entity, EntityInputHandler, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, TestAppContext, VisualTestContext, point, px, size,
+    MouseUpEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext,
+    point, px, size,
 };
 use helm_editor::Selection;
 use helm_project::fixture::lines_10k;
@@ -100,6 +102,36 @@ impl Fixture<'_> {
             self.down(byte, count, modifiers);
             self.up();
         }
+    }
+
+    /// Scrolls towards the end of the text by `y` points.
+    fn wheel(&mut self, y: f32) {
+        self.cx.simulate_event(ScrollWheelEvent {
+            position: point(px(100.0), px(100.0)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(-y))),
+            ..ScrollWheelEvent::default()
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// The first line of the viewport.
+    fn top(&self) -> usize {
+        self.view
+            .read_with(self.cx, |view, cx| scroll(view, cx).line)
+    }
+
+    /// The line the primary cursor is on.
+    fn line(&self) -> usize {
+        Buffer::from(self.text().as_str())
+            .byte_to_line(self.primary().head)
+            .expect("in the text")
+    }
+
+    fn mark(&mut self, range: Option<Range<usize>>, text: &str) {
+        self.view.update_in(self.cx, |view, window, cx| {
+            view.replace_and_mark_text_in_range(range, text, None, window, cx);
+        });
+        self.cx.run_until_parked();
     }
 
     fn text(&self) -> String {
@@ -344,4 +376,66 @@ fn macos_can_ask_which_character_is_at_a_point(cx: &mut TestAppContext) {
         view.character_index_for_point(position, window, cx)
     });
     assert_eq!(index, Some(2), "in UTF-16 units");
+}
+
+#[gpui::test]
+fn a_click_in_the_cards_margin_is_on_a_line_that_shows(cx: &mut TestAppContext) {
+    let mut f = open(cx, &lines_10k());
+    let first = f.at(0);
+    let height = f.view.read_with(f.cx, viewport_height);
+    // The last line ends where the viewport does.
+    let rest = LINE_HEIGHT - height % LINE_HEIGHT;
+    f.wheel(10.0 * LINE_HEIGHT);
+    f.down_at(first - point(px(0.0), px(LINE_HEIGHT / 2.0 + 5.0)), 1, NONE);
+    f.up();
+    assert_eq!((f.top(), f.line()), (10, 10));
+
+    f.wheel(rest);
+    let below = first + point(px(0.0), px(height - LINE_HEIGHT / 2.0 + 5.0));
+    f.down_at(below, 1, NONE);
+    f.up();
+    assert_eq!(f.line(), 10 + (height / LINE_HEIGHT) as usize);
+}
+
+#[gpui::test]
+fn marking_text_during_a_drag_ends_the_drag(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one two three");
+    f.down(4, 1, NONE);
+    f.drag(7);
+    f.mark(None, "か");
+    f.drag(13);
+    f.up();
+    f.view.update_in(f.cx, |view, window, cx| {
+        view.replace_text_in_range(None, "か", window, cx);
+    });
+    assert_eq!(f.text(), "one か three");
+}
+
+#[gpui::test]
+fn a_click_that_drops_marked_text_goes_to_the_line_under_it(cx: &mut TestAppContext) {
+    let mut f = open(cx, &lines_10k());
+    let tenth = f.at(0) + point(px(0.0), px(10.0 * LINE_HEIGHT));
+    f.mark(Some(0..2), "か");
+    f.wheel(100.0 * LINE_HEIGHT);
+    f.down_at(tenth, 1, NONE);
+    f.up();
+    assert_eq!(f.line(), 110);
+}
+
+/// GPUI gives a left button released with Ctrl held as the right one.
+#[gpui::test]
+fn letting_go_with_ctrl_held_ends_the_drag(cx: &mut TestAppContext) {
+    let mut f = open(cx, &lines_10k());
+    let height = f.view.read_with(f.cx, viewport_height);
+    let below = f.at(0) + point(px(0.0), px(height + 40.0));
+    f.down(0, 1, NONE);
+    f.drag_to(below);
+    f.cx.simulate_event(MouseUpEvent {
+        button: MouseButton::Right,
+        ..MouseUpEvent::default()
+    });
+    let top = f.top();
+    f.cx.executor().advance_clock(Duration::from_millis(500));
+    f.cx.run_until_parked();
+    assert_eq!(f.top(), top);
 }

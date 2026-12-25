@@ -116,7 +116,7 @@ fn a_scrolled_view_moves_the_lines() {
 
 #[test]
 fn a_double_click_takes_the_word_the_blanks_or_the_punctuation() {
-    let cases: [(&str, usize, Range<usize>); 14] = [
+    let cases: [(&str, usize, Range<usize>); 17] = [
         ("foo_1 bar", 2, 0..5),
         ("foo bar", 0, 0..3),
         // Between two runs, a word wins.
@@ -130,6 +130,10 @@ fn a_double_click_takes_the_word_the_blanks_or_the_punctuation() {
         ("ab    ", 4, 2..6),
         ("ab    ", 6, 2..6),
         ("x 中文 y", 5, 2..8),
+        // A combining mark is part of its word, and so is an emoji.
+        ("cafe\u{301}s x", 1, 0..7),
+        ("नमस्ते", 0, 0..18),
+        ("a😀 b", 0, 0..5),
         // VS Code selects nothing after punctuation that ends a line.
         ("ab;", 3, 3..3),
         ("", 0, 0..0),

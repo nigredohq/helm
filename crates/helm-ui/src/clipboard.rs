@@ -117,8 +117,9 @@ fn copied(cx: &CommandContext<'_>) -> String {
     lines.dedup();
     let mut text = String::new();
     for line in lines {
-        text += &buffer.line(line).expect(IN_TEXT);
-        if !text.ends_with(['\r', '\n']) {
+        let line = buffer.line(line).expect(IN_TEXT);
+        text += &line;
+        if !line.ends_with(['\r', '\n']) {
             // The last line has no line break, and pastes as a line too.
             text += newline;
         }

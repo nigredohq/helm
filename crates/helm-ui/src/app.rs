@@ -377,8 +377,10 @@ impl Render for RootView {
                             }
                         });
                         let up = root.clone();
-                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                            if phase.bubble() && event.button == MouseButton::Left {
+                        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                            // GPUI gives a left button released with Ctrl held
+                            // as the right one.
+                            if phase.bubble() {
                                 up.update(cx, |root, _| root.drag = None);
                             }
                         });

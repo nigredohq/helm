@@ -100,6 +100,14 @@ fn a_copy_with_only_cursors_takes_whole_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_empty_last_line_copies_as_a_line_too(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\n");
+    f.press("cmd-alt-down cmd-c");
+    assert_eq!(f.selections().len(), 2);
+    assert_eq!(f.clipboard().as_deref(), Some("one\n\n"));
+}
+
+#[gpui::test]
 fn a_cut_undoes_in_one_step_with_its_selections(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab\ncd\n");
     f.press("x backspace cmd-alt-down shift-right");

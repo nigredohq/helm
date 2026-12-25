@@ -51,15 +51,15 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         self.drag = None;
-        // The error is in the place of the text. macOS makes Ctrl-click a
-        // right click.
-        if !self.takes_text() || self.files.open_error.is_some() || event.modifiers.control {
+        // The error is in the place of the text.
+        if !self.takes_text() || self.files.open_error.is_some() {
             return;
         }
         self.keys.cancel();
+        // Before the marked text goes, which may scroll.
+        let byte = self.view.read(cx).click(event.position, window);
         self.cancel_marked(cx);
 
-        let byte = self.view.read(cx).hit(event.position, window);
         let unit = match event.click_count {
             0 | 1 => Unit::Char,
             2 => Unit::Word,
@@ -104,7 +104,7 @@ impl RootView {
             version: self.version(),
             scrolling: None,
         });
-        self.drag_to_mouse(window, cx);
+        self.drag_to(byte, cx);
     }
 
     pub(crate) fn mouse_move(
@@ -157,16 +157,22 @@ impl RootView {
 
     /// Selects from the drag's anchor to where the mouse is.
     fn drag_to_mouse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(drag) = &self.drag {
+            let byte = self.view.read(cx).hit(drag.position, window);
+            self.drag_to(byte, cx);
+        }
+    }
+
+    /// Selects from the drag's anchor to `byte`, or ends the drag if it can't
+    /// go on.
+    fn drag_to(&mut self, byte: usize, cx: &mut Context<Self>) {
         let version = self.version();
-        let takes_text = self.takes_text();
-        let Some(drag) = self
-            .drag
-            .take_if(|drag| drag.version == version && takes_text)
-        else {
+        // An input method composes over the selections, so they stay.
+        let selects = self.takes_text() && self.view.read(cx).marked().is_none();
+        let Some(drag) = self.drag.take_if(|drag| drag.version == version && selects) else {
             self.drag = None;
             return;
         };
-        let byte = self.view.read(cx).hit(drag.position, window);
         let to = match drag.unit {
             Unit::Char => byte..byte,
             Unit::Word => self.on_line(byte, dragged_word),
