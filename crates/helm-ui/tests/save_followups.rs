@@ -1,7 +1,8 @@
 #![cfg(target_os = "macos")]
 //! What was found in T-207 after it merged (PR #95), under GPUI's test
-//! support: a window too short for the error row, the save prompt's buttons outside its card, a close button
-//! refused during a load, and a deleted file opened by another path.
+//! support: a window too short for the error row, the save prompt's buttons
+//! outside its card, a close button refused during a load, and a deleted file
+//! opened by another path.
 //!
 //! macOS only. GPUI is a macOS-only dependency, and CI also runs
 //! `cargo test --workspace` on ubuntu-latest.
