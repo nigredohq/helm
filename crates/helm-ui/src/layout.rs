@@ -164,6 +164,13 @@ pub fn byte_column(line: &str, column: usize, tab_width: usize) -> usize {
     text.len()
 }
 
+/// How many digits wide the column of line numbers is: as many as the last
+/// line's number has, and at least two.
+pub fn number_digits(len_lines: usize) -> usize {
+    let _ = len_lines;
+    todo!("T-215")
+}
+
 /// The pieces of `selections` on the lines in `visible`, by selection and
 /// then by line.
 ///

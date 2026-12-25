@@ -189,6 +189,18 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         self.height
     }
 
+    /// The line numbers last drawn, and whether each line is highlighted.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn line_numbers(&self) -> Vec<(usize, bool)> {
+        todo!("T-215")
+    }
+
+    /// Where the code last started, from the view's left edge.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn code_left(&self) -> f32 {
+        todo!("T-215")
+    }
+
     /// Where the view is scrolled to.
     #[cfg(feature = "test-support")]
     pub(crate) fn scroll(&self) -> ScrollPosition {
