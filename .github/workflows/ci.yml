@@ -87,7 +87,8 @@ jobs:
           arguments: --all-features --locked
 
   # The PR benchmark check runs in three jobs. bench-plan builds every bench
-  # target on the PR's base commit and on its head, once, and splits the
+  # target on the PR's base commit and on its head, once, drops the targets
+  # whose executable is the same on both, and splits the remaining
   # benchmark ids into shards. Each bench-shard job downloads those
   # executables and runs its ids on base and head, alternating, on one
   # runner. bench then merges every shard's results and checks them against
@@ -178,7 +179,33 @@ jobs:
           build_side head
           (cd "$RUNNER_TEMP/base" && build_side base)
 
-      # When head has no benchmarks there is nothing to compare.
+      # An executable that is the same byte for byte on both sides can't be
+      # slower on one of them, so its benchmarks are dropped from both lists.
+      # Any difference at all, in Helm's code, a dependency or the compiler,
+      # keeps the whole target.
+      - name: Drop benchmarks whose executable did not change
+        if: steps.diff.outputs.code == 'true'
+        run: |
+          cd "$RUNNER_TEMP/bench-bins"
+          same=()
+          for exe in head/*; do
+            t=${exe#head/}
+            if cmp -s "$exe" "base/$t"; then
+              same+=("$t")
+              for side in head base; do
+                awk -v t="$t" '$1 != t' "$side-ids" > ids.tmp
+                mv ids.tmp "$side-ids"
+              done
+              rm "$exe" "base/$t"
+            fi
+          done
+          if [ "${#same[@]}" -gt 0 ]; then
+            msg="Not run, because base and head built the same executable: ${same[*]}."
+            echo "::notice::$msg"
+            printf '## Benchmarks skipped\n\n%s\n\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # When head has no benchmarks left there is nothing to compare.
       # bench-compare treats an empty head as an error, so it must not run
       # then.
       - name: Plan shards
@@ -187,7 +214,7 @@ jobs:
           bins="$RUNNER_TEMP/bench-bins"
           if [ ! -s "$bins/head-ids" ]; then
             if [ "${{ steps.diff.outputs.code }}" = true ]; then
-              msg="The head commit has no benchmarks, so there is nothing to compare."
+              msg="The head commit has no benchmarks to run, so there is nothing to compare."
               echo "::notice::$msg"
               printf '## Benchmarks\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -200,7 +227,7 @@ jobs:
           if [ -s "$bins/base-ids" ]; then
             echo "has_base=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::The base commit has no benchmarks; every benchmark is new."
+            echo "::notice::The base commit has no benchmarks to run; every benchmark is new."
             echo "has_base=false" >> "$GITHUB_OUTPUT"
           fi
 
