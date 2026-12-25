@@ -56,7 +56,9 @@ pub(crate) const EMOJI_PICKER: &str = "ui.emoji_picker";
 /// Types what is on the clipboard (T-209).
 pub(crate) const PASTE: &str = "ui.paste";
 
-const CUT: &str = "ui.cut";
+pub(crate) const PASTE_LINES: &str = "ui.paste_lines";
+
+pub(crate) const CUT: &str = "ui.cut";
 
 /// The page command with id `id`, if it is one.
 pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
@@ -77,11 +79,15 @@ fn ui_commands() -> impl Iterator<Item = UiCommand> {
         .chain([
             (EMOJI_PICKER, "Emoji and symbols", "ctrl-cmd-space"),
             (PASTE, "Paste", "cmd-v"),
+            // `keymap` binds the commands with no keys here.
+            (PASTE_LINES, "Paste over lines", ""),
         ])
         .map(|(id, title, keys)| (id, title, keys, (|_| Ok(())) as CommandFn))
         .chain([
             (CUT, "Cut", "cmd-x", clipboard::cut as CommandFn),
             ("ui.copy", "Copy", "cmd-c", clipboard::copy),
+            ("ui.cut_lines", "Cut lines", "", clipboard::cut_lines),
+            ("ui.copy_lines", "Copy lines", "", clipboard::copy_lines),
             // What Vim's `:w` asks for, so both keymaps save the same way.
             ("ui.save", "Save", "cmd-s", |cx| {
                 cx.requests.push(Request::Save {
@@ -111,18 +117,36 @@ pub(crate) fn dispatcher() -> Dispatcher {
 /// Vim's keymap or VS Code's, with the keys of `helm-ui`'s own commands.
 pub(crate) fn keymap(vim: bool) -> Keymap {
     let mut keymap = if vim { vim::keymap() } else { vscode::keymap() };
-    for (id, _, keys, _) in ui_commands() {
-        let bind = || Binding::run(keys, id).expect("valid keys");
-        keymap.bind(bind()).expect("the binding names no mode");
-        if vim && (id == CUT || id == PASTE) {
-            // The selection is gone, so visual mode ends.
-            for mode in [vim::VISUAL, vim::VISUAL_LINE] {
-                let binding = bind().in_mode(mode).then_mode(vim::NORMAL);
-                keymap.bind(binding).expect("both are Vim's modes");
+    for (id, _, keys, _) in ui_commands().filter(|command| !command.2.is_empty()) {
+        let binding = Binding::run(keys, id).expect("valid keys");
+        keymap.bind(binding).expect("the binding names no mode");
+    }
+    if vim {
+        // Once the selection is gone, so is visual mode.
+        for (keys, id, mode, ends) in [
+            ("cmd-x", CUT, vim::VISUAL, true),
+            ("cmd-v", PASTE, vim::VISUAL, true),
+            ("cmd-x", "ui.cut_lines", vim::VISUAL_LINE, true),
+            ("cmd-c", "ui.copy_lines", vim::VISUAL_LINE, false),
+            ("cmd-v", PASTE_LINES, vim::VISUAL_LINE, true),
+        ] {
+            let mut binding = Binding::run(keys, id).expect("valid keys").in_mode(mode);
+            if ends {
+                binding = binding.then_mode(vim::NORMAL);
             }
+            keymap.bind(binding).expect("both are Vim's modes");
         }
     }
     keymap
+}
+
+/// The `helm-ui` command `keystroke` is bound to.
+pub(crate) fn ui_command(keystroke: Keystroke) -> Option<&'static str> {
+    let mut commands = ui_commands();
+    let bound = |keys| Keystroke::parse(keys) == Ok(keystroke);
+    commands
+        .find(|command| bound(command.2))
+        .map(|command| command.0)
 }
 
 /// The key event for a GPUI key-down, or `None` for a key Helm has no name

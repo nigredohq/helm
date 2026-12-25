@@ -103,6 +103,25 @@ impl RootView {
         self.typed.clear();
     }
 
+    /// Makes way for a key of one of `helm-ui`'s own commands, which would be
+    /// the motion of a pending operator, or run on the buffer behind an open
+    /// command line. Returns false if the key does nothing now.
+    pub(crate) fn ready_for(&mut self, event: &KeyEvent, cx: &mut Context<Self>) -> bool {
+        let line = self.keys.line().is_some();
+        let waits = self.keys.operator().is_some() || !self.keys.pending().is_empty();
+        if !self.vim() || !(line || waits) {
+            return true;
+        }
+        let Some(id) = input::ui_command(event.keystroke) else {
+            return true;
+        };
+        if line {
+            return id != input::CUT && input::page_command(id).is_none();
+        }
+        self.cancel_keys(cx);
+        true
+    }
+
     /// Gives `event` to the editor, and keeps what the status row shows of it.
     pub(crate) fn run_key(
         &mut self,

@@ -65,6 +65,23 @@ fn a_visual_block_is_on_the_last_character_the_selection_covers() {
 }
 
 #[test]
+fn a_block_covers_marks_and_joined_emoji_wherever_the_head_is() {
+    let family = "a👩\u{200d}👩\u{200d}👧b";
+    for head in [1, 5, 8, 12, 15] {
+        assert_eq!(drawn(family, head, head, Block), (0, 1..19), "{head}");
+    }
+    assert_eq!(drawn("cafe\u{301}", 4, 4, Block), (0, 3..6));
+    assert_eq!(drawn("cafe\u{301}", 0, 6, Visual), (0, 3..6));
+}
+
+#[test]
+fn no_visible_line_means_no_cursor() {
+    let buffer = Buffer::from("a\nb");
+    let one = Selections::new(vec![Selection::cursor(0)], 0).expect("not empty");
+    assert_eq!(drawn_cursors(&buffer, &one, Block, 2..2), Ok(Vec::new()));
+}
+
+#[test]
 fn only_the_cursors_on_visible_lines_are_drawn() {
     let buffer = Buffer::from("a\nb\nc\nd\n");
     let heads = [0, 2, 4, 6, 8].map(Selection::cursor).to_vec();

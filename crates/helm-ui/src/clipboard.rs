@@ -1,14 +1,18 @@
 //! Cut, copy and paste with macOS's clipboard (T-209).
 
 use gpui::{ClipboardItem, Context, Window};
-use helm_editor::{CommandContext, CommandError, KeyEvent, Request, Selection, Selections};
-use helm_text::TextBuffer;
+use helm_editor::{
+    CommandContext, CommandError, KeyEvent, Request, Selection, Selections, UndoGrouping, vim,
+};
+use helm_text::{Buffer, TextBuffer};
 use objc2_app_kit::NSPasteboard;
 
 use crate::app::RootView;
 use crate::ime::commit_key;
+use crate::layout::without_line_break;
 
 const IN_TEXT: &str = "the selections are in the buffer's text";
+const SAME_NUMBER: &str = "as many as there were";
 
 /// What the window knows of macOS's clipboard.
 #[derive(Default)]
@@ -50,16 +54,35 @@ impl RootView {
         self.session.set_clipboard(Some(text));
     }
 
-    /// Types what is on the clipboard at every cursor, as one undo step, or its
-    /// first line into Vim's command line.
-    pub(crate) fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = clipboard_text(cx).filter(|text| !text.is_empty()) else {
-            return;
-        };
+    /// Types what is on the clipboard at every cursor, or its first line into
+    /// Vim's command line. It is one undo step, or part of Vim's insert.
+    /// With `lines`, it goes in the place of every line with a selection.
+    pub(crate) fn paste(&mut self, lines: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let text = clipboard_text(cx).unwrap_or_default();
         if self.keys.line().is_some() {
             let line = text.lines().next().unwrap_or_default();
             self.dispatch(&KeyEvent::with_text(commit_key(), line), window, cx);
             return;
+        }
+        if self.keys.mode().as_str() == vim::INSERT {
+            self.dispatch(&KeyEvent::with_text(commit_key(), text), window, cx);
+            return;
+        }
+        if text.is_empty() {
+            if self.vim() {
+                // Visual mode has ended, so its selection has to go too.
+                let old = self.editor.selections();
+                let starts = old.as_slice().iter().map(Selection::start);
+                let cursors = starts.map(Selection::cursor).collect();
+                let cursors = Selections::new(cursors, old.primary_index());
+                self.editor.set_selections(cursors.expect(SAME_NUMBER));
+            }
+            return;
+        }
+        if lines {
+            let line_breaks = text.ends_with(['\r', '\n']);
+            let lines = whole_lines(self.buffer(), self.editor.selections(), line_breaks);
+            self.editor.set_selections(lines);
         }
         self.editor.end_undo_group();
         self.editor
@@ -80,29 +103,88 @@ pub(crate) fn copy(cx: CommandContext<'_>) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// `ui.copy_lines`: every line with a selection, for Vim's visual-line mode.
+pub(crate) fn copy_lines(cx: CommandContext<'_>) -> Result<(), CommandError> {
+    let buffer = cx.set.get(cx.editor.buffer()).expect(IN_TEXT);
+    let lines = whole_lines(buffer, cx.editor.selections(), true);
+    let text = lines_text(&cx, &lines);
+    cx.requests.push(Request::SetClipboard { text });
+    Ok(())
+}
+
 /// `ui.cut`: copies, and deletes what it copied as one undo step.
 pub(crate) fn cut(cx: CommandContext<'_>) -> Result<(), CommandError> {
     let text = copied(&cx);
     let selections = cx.editor.selections();
     if selections.as_slice().iter().all(Selection::is_empty) {
         let buffer = cx.set.get(cx.editor.buffer()).expect(IN_TEXT);
-        let lines = selections.as_slice().iter().map(|cursor| {
-            let line = buffer.byte_to_line(cursor.head).expect(IN_TEXT);
-            let start = buffer.line_to_byte(line).expect(IN_TEXT);
-            let len = buffer.line(line).expect(IN_TEXT).len();
-            Selection::new(start, start + len)
-        });
-        let lines = Selections::new(lines.collect(), selections.primary_index())
-            .expect("as many as there were");
+        let lines = whole_lines(buffer, selections, true);
         cx.editor.set_selections(lines);
     }
-    cx.editor.end_undo_group();
+    delete(cx, text)
+}
+
+/// `ui.cut_lines`: as `ui.copy_lines` copies.
+pub(crate) fn cut_lines(cx: CommandContext<'_>) -> Result<(), CommandError> {
+    let buffer = cx.set.get(cx.editor.buffer()).expect(IN_TEXT);
+    let lines = whole_lines(buffer, cx.editor.selections(), true);
+    let text = lines_text(&cx, &lines);
+    cx.editor.set_selections(lines);
+    delete(cx, text)
+}
+
+/// Deletes the selections, and puts `text` on the clipboard.
+fn delete(cx: CommandContext<'_>, text: String) -> Result<(), CommandError> {
+    // Vim's insert is one undo step, and this is part of it.
+    let inserting =
+        cx.editor.undo_grouping() == UndoGrouping::Explicit && cx.editor.in_undo_group();
+    if !inserting {
+        cx.editor.end_undo_group();
+    }
     // Not `delete_backward`, which also deletes a character at each cursor
     // that is there beside the selections.
     cx.editor.insert(cx.set, "")?;
-    cx.editor.end_undo_group();
+    if !inserting {
+        cx.editor.end_undo_group();
+    }
     cx.requests.push(Request::SetClipboard { text });
     Ok(())
+}
+
+/// `selections` made as wide as the lines they cover, with the last one's line
+/// break if `line_breaks`. A cursor covers the line it is on.
+fn whole_lines(buffer: &Buffer, selections: &Selections, line_breaks: bool) -> Selections {
+    let lines = selections.as_slice().iter().map(|selection| {
+        let first = buffer.byte_to_line(selection.start()).expect(IN_TEXT);
+        let mut last = buffer.byte_to_line(selection.end()).expect(IN_TEXT);
+        if last > first && buffer.line_to_byte(last).expect(IN_TEXT) == selection.end() {
+            // It ends with the line break before that line.
+            last -= 1;
+        }
+        let text = buffer.line(last).expect(IN_TEXT);
+        let len = if line_breaks {
+            text.len()
+        } else {
+            without_line_break(&text).len()
+        };
+        let start = buffer.line_to_byte(first).expect(IN_TEXT);
+        let end = buffer.line_to_byte(last).expect(IN_TEXT) + len;
+        Selection::new(start, end)
+    });
+    Selections::new(lines.collect(), selections.primary_index()).expect(SAME_NUMBER)
+}
+
+/// The text of `lines`, which cover whole lines, each with a line break.
+fn lines_text(cx: &CommandContext<'_>, lines: &Selections) -> String {
+    let buffer = cx.set.get(cx.editor.buffer()).expect(IN_TEXT);
+    let mut text = String::new();
+    for lines in lines.as_slice() {
+        text += &buffer.slice(lines.range()).expect(IN_TEXT);
+        if !text.ends_with(['\r', '\n']) {
+            text += cx.editor.format().newline().as_str();
+        }
+    }
+    text
 }
 
 /// What copying puts on the clipboard.

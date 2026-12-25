@@ -248,6 +248,9 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if !self.ready_for(event, cx) {
+            return true;
+        }
         match self.run_key(event, cx) {
             Ok((Resolution::Unbound, _)) => return false,
             Ok((resolution, requests)) => {
@@ -258,8 +261,8 @@ impl RootView {
                         self.page(command, cx);
                     } else if id == input::EMOJI_PICKER {
                         window.show_character_palette();
-                    } else if id == input::PASTE {
-                        self.paste(window, cx);
+                    } else if id == input::PASTE || id == input::PASTE_LINES {
+                        self.paste(id == input::PASTE_LINES, window, cx);
                     }
                 }
             }

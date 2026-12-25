@@ -90,6 +90,14 @@ fn w_saves(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn cmd_s_saves_after_a_half_typed_command(cx: &mut TestAppContext) {
+    let mut f = open(cx);
+    f.press("x d cmd-s");
+    assert_eq!(on_disk(&f.path), "ne\n");
+    assert_eq!(f.read(text), "ne\n");
+}
+
+#[gpui::test]
 fn w_with_a_path_saves_there_but_replaces_nothing(cx: &mut TestAppContext) {
     let mut f = open(cx);
     f.press("x");

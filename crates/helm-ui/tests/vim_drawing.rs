@@ -8,7 +8,8 @@
 use std::ops::Range;
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler, Modifiers, TestAppContext, VisualTestContext, point, px,
+    Bounds, Entity, EntityInputHandler, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext,
+    VisualTestContext, point, px, size,
 };
 use helm_editor::Selection;
 use helm_ui::layout::CursorStyle::{self, Bar, Block, Visual, VisualLine};
@@ -72,12 +73,16 @@ impl Fixture<'_> {
 
     /// Clicks `right` points right of where UTF-16 offset `at` is drawn.
     fn click(&mut self, at: usize, right: f32) {
+        self.click_with(at, right, Modifiers::default());
+    }
+
+    fn click_with(&mut self, at: usize, right: f32, modifiers: Modifiers) {
         let bounds = self.view.update_in(self.cx, |view, window, cx| {
             view.bounds_for_range(at..at, Bounds::default(), window, cx)
                 .expect("in the text")
         });
         let position = bounds.origin + point(px(right), px(LINE_HEIGHT / 2.0));
-        self.cx.simulate_click(position, Modifiers::default());
+        self.cx.simulate_click(position, modifiers);
         self.cx.run_until_parked();
     }
 }
@@ -106,7 +111,7 @@ fn each_mode_has_its_shape_and_its_name(cx: &mut TestAppContext) {
 fn the_block_is_on_the_character(cx: &mut TestAppContext) {
     let mut f = open(cx, "a中😀\n\n");
     let mut seen = vec![f.cursors()];
-    for keys in ["l", "l", "j", "j"] {
+    for keys in ["l", "l", "j", "j", "j"] {
         f.press(keys);
         seen.push(f.cursors());
     }
@@ -114,6 +119,7 @@ fn the_block_is_on_the_character(cx: &mut TestAppContext) {
     assert_eq!(seen[1], [(0, 1..4)]);
     assert_eq!(seen[2], [(0, 4..8)]);
     assert_eq!(seen[3], [(1, 0..0)]);
+    assert_eq!(seen[4], [(2, 0..0)]);
 }
 
 #[gpui::test]
@@ -278,4 +284,112 @@ fn paste_goes_into_an_open_command_line(cx: &mut TestAppContext) {
     f.press("v $ cmd-c escape : e space cmd-v");
     assert_eq!(f.mode(), ":e a/b");
     assert_eq!(f.read(text), "a/b\nc\n");
+}
+
+fn copied(f: &Fixture) -> Option<String> {
+    f.cx.read_from_clipboard()?.text()
+}
+
+#[gpui::test]
+fn the_clipboard_keys_take_whole_lines_in_visual_line_mode(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\ntwo\nthree");
+    f.press("l shift-v j cmd-c");
+    assert_eq!(copied(&f).as_deref(), Some("one\ntwo\n"));
+    assert_eq!(f.mode(), "Visual line");
+    f.press("cmd-x");
+    assert_eq!(copied(&f).as_deref(), Some("one\ntwo\n"));
+    assert_eq!(
+        (f.read(text).as_str(), f.mode().as_str()),
+        ("three", "Normal")
+    );
+    f.press("shift-v cmd-v");
+    assert_eq!(f.read(text), "one\ntwo\n");
+    // Text with no line break leaves the line's own.
+    f.press("g g v cmd-c escape shift-v cmd-v");
+    assert_eq!(f.read(text), "o\ntwo\n");
+}
+
+#[gpui::test]
+fn paste_and_cut_are_part_of_an_insert(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\n");
+    f.press("v cmd-c escape i a b cmd-v c d escape");
+    assert_eq!(f.read(text), "abocdone\n");
+    f.press("u");
+    assert_eq!(f.read(text), "one\n");
+    f.press("i a cmd-x b escape");
+    assert_eq!(f.read(text), "b");
+    f.press("u");
+    assert_eq!(f.read(text), "one\n");
+}
+
+#[gpui::test]
+fn dot_repeats_an_insert_with_a_paste_in_it(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\n");
+    f.press("v cmd-c escape i a cmd-v b escape");
+    assert_eq!(f.read(text), "aobone\n");
+    f.press("j .");
+    assert_eq!(f.read(text), "aobone\naob");
+}
+
+#[gpui::test]
+fn the_buffer_behind_the_command_line_stays_as_it_is(cx: &mut TestAppContext) {
+    let mut f = open(cx, &"abc\n".repeat(200));
+    let before = (f.read(text), f.cursors());
+    f.press(": w cmd-x pagedown shift-pagedown");
+    assert_eq!(f.mode(), ":w");
+    f.press("escape");
+    assert_eq!((f.read(text), f.cursors()), before);
+}
+
+#[gpui::test]
+fn helms_own_keys_run_after_a_half_typed_command(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\ntwo\n");
+    for keys in ["d", "g", "2 d"] {
+        f.press(keys);
+        f.press("cmd-c");
+        assert_eq!((f.typed(), f.mode()), (String::new(), "Normal".into()));
+        assert_eq!(copied(&f).as_deref(), Some("one\n"), "{keys}");
+        assert_eq!(f.read(text), "one\ntwo\n");
+        f.cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new()));
+    }
+}
+
+#[gpui::test]
+fn pasting_nothing_ends_visual_mode(cx: &mut TestAppContext) {
+    let mut f = open(cx, "one\n");
+    f.press("v l cmd-v");
+    assert_eq!(
+        (f.read(text).as_str(), f.mode().as_str()),
+        ("one\n", "Normal")
+    );
+    assert_eq!(f.selected(), []);
+}
+
+#[gpui::test]
+fn a_shift_click_extends_a_visual_selection(cx: &mut TestAppContext) {
+    let mut f = open(cx, "abcdef\n");
+    f.press("l l v");
+    let primary = |f: &Fixture| {
+        let selection = f.read(|view| selections(view).primary());
+        (selection.anchor, selection.head)
+    };
+    for (at, expected) in [(4, (2, 5)), (2, (2, 3)), (0, (3, 0)), (2, (2, 3))] {
+        f.click_with(at, 1.0, Modifiers::shift());
+        assert_eq!(primary(&f), expected, "{at}");
+        assert_eq!(f.mode(), "Visual");
+    }
+}
+
+#[gpui::test]
+fn the_smallest_window_scrolls_to_the_end(cx: &mut TestAppContext) {
+    let mut f = open(cx, &"abc\n".repeat(50));
+    f.cx.simulate_resize(size(px(400.0), px(90.0)));
+    f.cx.simulate_event(ScrollWheelEvent {
+        position: point(px(100.0), px(50.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-5000.0))),
+        ..ScrollWheelEvent::default()
+    });
+    f.cx.run_until_parked();
+    f.press("shift-g");
+    assert_eq!(f.mode(), "Normal");
 }

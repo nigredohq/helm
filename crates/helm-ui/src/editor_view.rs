@@ -431,12 +431,11 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             for cursor in &cursors {
                 let line = &self.lines[&cursor.line];
                 let x = line.x(cursor.range.start);
-                let width = if style == CursorStyle::Bar {
-                    px(CURSOR_WIDTH)
-                } else if cursor.range.is_empty() {
-                    digit_width(window)
-                } else {
-                    line.x(cursor.range.end) - x
+                let width = match line.x(cursor.range.end) - x {
+                    _ if style == CursorStyle::Bar => px(CURSOR_WIDTH),
+                    // There is no character, or it is part of another's glyph.
+                    width if width <= px(0.0) => digit_width(window),
+                    width => width,
                 };
                 window.paint_quad(bar(cursor.line, x, width, self.theme.ink));
                 let under = &line.text[cursor.range.clone()];

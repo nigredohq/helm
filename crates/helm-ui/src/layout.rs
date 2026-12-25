@@ -230,19 +230,32 @@ pub fn drawn_cursor(
     } else {
         style == CursorStyle::Block && column >= text.len()
     };
-    let has_width = |char| char_width(char, 0, TAB_WIDTH) > 0;
+    // A mark, such as an accent, is drawn on the character before it, and what
+    // follows a zero-width joiner is drawn with what comes before it.
+    let joined = |at: usize| {
+        let next = text[at..].chars().next();
+        let zero_width = |char| char_width(char, 0, TAB_WIDTH) == 0;
+        at > 0 && (next.is_some_and(zero_width) || text[..at].ends_with('\u{200d}'))
+    };
+    let previous = |at: usize| {
+        let char = text[..at].chars().next_back();
+        at - char.map_or(0, char::len_utf8)
+    };
+    let next = |at: usize| {
+        let char = text[at..].chars().next();
+        at + char.map_or(0, char::len_utf8)
+    };
     let mut at = column.min(text.len());
     if before {
-        let mut chars = text[..at].char_indices().rev();
-        at = chars
-            .find(|&(_, char)| has_width(char))
-            .map_or(0, |(at, _)| at);
+        at = previous(at);
     }
-    // A mark, such as an accent, is drawn on the character before it.
-    let mut chars = text[at..].char_indices().skip(1);
-    let end = chars
-        .find(|&(_, char)| has_width(char))
-        .map_or(text.len(), |(next, _)| at + next);
+    while at < text.len() && joined(at) {
+        at = previous(at);
+    }
+    let mut end = next(at);
+    while end < text.len() && joined(end) {
+        end = next(end);
+    }
     Ok(DrawnCursor {
         line,
         range: at..end,
@@ -259,6 +272,10 @@ pub fn drawn_cursors(
     style: CursorStyle,
     visible: Range<usize>,
 ) -> Result<Vec<DrawnCursor>, TextError> {
+    if visible.is_empty() {
+        // Its start can be past the last line.
+        return Ok(Vec::new());
+    }
     let start = buffer.line_to_byte(visible.start)?;
     // The start of the next line can be the head of a cursor on the last one.
     let end = if visible.end < buffer.len_lines() {

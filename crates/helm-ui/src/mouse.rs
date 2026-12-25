@@ -74,7 +74,12 @@ impl RootView {
         let mut others = Vec::new();
         let mut anchor = byte..byte;
         if event.modifiers.shift {
-            anchor = old.primary().anchor..old.primary().anchor;
+            let old = old.primary();
+            anchor = if self.is_visual() {
+                self.visual_anchor(&old)
+            } else {
+                old.anchor..old.anchor
+            };
         } else {
             if event.modifiers.alt {
                 others = old.as_slice().to_vec();
@@ -179,6 +184,8 @@ impl RootView {
             return;
         };
         let to = match drag.unit {
+            // A visual selection covers the character the mouse is on.
+            Unit::Char if self.is_visual() => self.on_line(byte, char_at),
             Unit::Char => byte..byte,
             Unit::Word => self.on_line(byte, dragged_word),
             Unit::Line => self.whole_line(byte),
@@ -210,6 +217,24 @@ impl RootView {
         line.start + found.start..line.start + found.end
     }
 
+    /// The character a visual selection started on, which stays selected.
+    fn visual_anchor(&self, selection: &Selection) -> Range<usize> {
+        let text = self.buffer().slice(selection.range()).expect(IN_TEXT);
+        if selection.is_reversed() {
+            let len = match text.chars().next_back() {
+                Some(_) if text.ends_with("\r\n") => 2,
+                char => char.map_or(0, char::len_utf8),
+            };
+            selection.anchor - len..selection.anchor
+        } else {
+            let len = match text.chars().next() {
+                Some(_) if text.starts_with("\r\n") => 2,
+                char => char.map_or(0, char::len_utf8),
+            };
+            selection.anchor..selection.anchor + len
+        }
+    }
+
     /// The line `byte` is on, its line break included.
     fn whole_line(&self, byte: usize) -> Range<usize> {
         let buffer = self.buffer();
@@ -218,4 +243,10 @@ impl RootView {
         let next = (line + 1 < buffer.len_lines()).then(|| buffer.line_to_byte(line + 1));
         start..next.map_or(buffer.len_bytes(), |next| next.expect(IN_TEXT))
     }
+}
+
+/// The character at byte column `column` of `line`, or nothing at its end.
+fn char_at(line: &str, column: usize) -> Range<usize> {
+    let char = line[column..].chars().next();
+    column..column + char.map_or(0, char::len_utf8)
 }
