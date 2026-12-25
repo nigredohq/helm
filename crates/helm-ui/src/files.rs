@@ -334,14 +334,21 @@ impl RootView {
 
 /// Whether two paths to a file that isn't there name the same file. It reads
 /// the disk, so it runs on a worker.
+///
+/// It ignores case, as macOS's volumes do unless they were set up otherwise.
+/// On one that doesn't, a new file whose name differs only in case won't open.
 fn same_path(a: &Path, b: &Path) -> bool {
     let resolve = |path: &Path| {
-        let path = std::path::absolute(path).ok()?;
+        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
         // The file is gone, but its directory may still resolve.
-        let directory = path.parent()?.canonicalize().ok()?;
-        Some(directory.join(path.file_name()?))
+        let directory = path.parent().and_then(|dir| dir.canonicalize().ok());
+        let path = match (directory, path.file_name()) {
+            (Some(directory), Some(name)) => directory.join(name),
+            _ => path,
+        };
+        path.to_string_lossy().to_lowercase()
     };
-    a == b || resolve(a).is_some_and(|a| Some(a) == resolve(b))
+    resolve(a) == resolve(b)
 }
 
 /// `path`'s last part, or all of it if it has none, as `/` doesn't.

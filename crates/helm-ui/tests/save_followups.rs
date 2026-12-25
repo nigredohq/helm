@@ -72,7 +72,12 @@ fn another_spelling_of_the_deleted_file_keeps_its_text(cx: &mut TestAppContext) 
     fs::create_dir(f.path("sub")).expect("mkdir");
     std::os::unix::fs::symlink(f.dir.path(), f.path("link")).expect("symlink");
     fs::remove_file(&path).expect("remove");
-    for spelling in ["sub/../file.txt", "link/file.txt"] {
+    for spelling in [
+        "sub/../file.txt",
+        "link/file.txt",
+        "FILE.txt",
+        "SUB/../file.TXT",
+    ] {
         let spelling = f.path(spelling);
         assert_ne!(spelling, path);
         let open = Request::Open {
@@ -82,7 +87,8 @@ fn another_spelling_of_the_deleted_file_keeps_its_text(cx: &mut TestAppContext) 
         f.send([open]);
         f.finish();
         assert_eq!(f.read(text), "text", "{spelling:?}");
-        assert!(f.status().starts_with("Couldn't open file.txt: "));
+        let status = f.status().to_lowercase();
+        assert!(status.starts_with("couldn't open file.txt: "), "{status}");
     }
 
     // A file of the same name in another directory is a new one.
@@ -93,6 +99,29 @@ fn another_spelling_of_the_deleted_file_keeps_its_text(cx: &mut TestAppContext) 
     f.send([open]);
     f.finish();
     assert_eq!((f.read(text), f.status()), (String::new(), String::new()));
+}
+
+/// The same when the file's directory is gone too, by a relative path.
+#[gpui::test]
+fn a_relative_path_to_a_deleted_directory_keeps_the_text(cx: &mut TestAppContext) {
+    let mut f = window(cx);
+    // Under the working directory, so that a relative path reaches it.
+    let relative = PathBuf::from("no-such-directory/file.txt");
+    let path = std::path::absolute(&relative).expect("a working directory");
+    let open = |path| Request::Open {
+        path: Some(path),
+        force: false,
+    };
+    f.send([open(path)]);
+    f.finish();
+    f.cx.simulate_keystrokes("a");
+    f.send([Request::Open {
+        path: Some(relative),
+        force: true,
+    }]);
+    f.finish();
+    assert_eq!(f.read(text), "a");
+    assert!(f.status().starts_with("Couldn't open file.txt: "));
 }
 
 #[gpui::test]
