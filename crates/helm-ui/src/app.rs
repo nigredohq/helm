@@ -4,9 +4,10 @@ use std::time::Instant;
 
 use gpui::{
     App, AppContext, Application, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
-    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, canvas,
-    div, point, prelude::FluentBuilder, px, rgb, size,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Render, Styled, TitlebarOptions, Window, WindowAppearance,
+    WindowBounds, WindowHandle, WindowOptions, canvas, div, point, prelude::FluentBuilder, px, rgb,
+    size,
 };
 use helm_editor::{
     Dispatcher, Editor, KeyEvent, KeyState, Motion, Resolution, Session, editor_commands,
@@ -19,6 +20,7 @@ use crate::editor_view::EditorView;
 use crate::files::Files;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::mouse::Drag;
 use crate::save_prompt::{Answer, save_prompt};
 use crate::theme::Theme;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
@@ -99,6 +101,8 @@ pub struct RootView {
     pub(crate) view: Entity<EditorView<Snapshot>>,
     pub(crate) theme: Theme,
     pub(crate) files: Files,
+    /// The selection being made with the mouse.
+    pub(crate) drag: Option<Drag>,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -158,6 +162,7 @@ impl RootView {
             }),
             theme,
             files: Files::new(version),
+            drag: None,
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
@@ -364,6 +369,19 @@ impl Render for RootView {
                 canvas(
                     |_, _, _| {},
                     move |bounds, _, window, cx| {
+                        // A drag goes on outside the card, and the window.
+                        let moved = root.clone();
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                            if phase.bubble() {
+                                moved.update(cx, |root, cx| root.mouse_move(event, window, cx));
+                            }
+                        });
+                        let up = root.clone();
+                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                            if phase.bubble() && event.button == MouseButton::Left {
+                                up.update(cx, |root, _| root.drag = None);
+                            }
+                        });
                         window.handle_input(&focus, ElementInputHandler::new(bounds, root), cx);
                     },
                 )
@@ -400,6 +418,7 @@ impl Render for RootView {
                     .on_scroll_wheel(move |event, _, cx| {
                         view.update(cx, |view, cx| view.scroll_wheel(event, cx));
                     })
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .child(content),
             )
             .when_some(status, |root, status| {

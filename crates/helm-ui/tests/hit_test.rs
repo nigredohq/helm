@@ -25,7 +25,6 @@ fn hit(text: &str, x: f32) -> usize {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_goes_to_the_nearer_side_of_the_character() {
     for (x, byte) in [
         (-50.0, 0),
@@ -40,7 +39,6 @@ fn a_click_goes_to_the_nearer_side_of_the_character() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn wide_and_long_characters_split_in_their_middle() {
     // The character, how many columns it takes, and its bytes.
     for (char, columns) in [("é", 1.0), ("中", 2.0), ("😀", 2.0)] {
@@ -56,7 +54,6 @@ fn wide_and_long_characters_split_in_their_middle() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_tab_splits_in_its_middle_at_each_stop() {
     for before in 0..=4 {
         let text = format!("{}\tb", "a".repeat(before));
@@ -69,7 +66,6 @@ fn a_tab_splits_in_its_middle_at_each_stop() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_combining_mark_stays_with_its_letter() {
     let text = "e\u{301}x";
     assert_eq!(hit(text, 4.0), 0);
@@ -79,7 +75,6 @@ fn a_combining_mark_stays_with_its_letter() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn past_the_end_of_a_line_is_before_its_line_break() {
     for text in ["ab\ncd", "ab\r\ncd", "ab\rcd", "ab"] {
         assert_eq!(hit(text, 500.0), 2, "{text:?}");
@@ -89,7 +84,6 @@ fn past_the_end_of_a_line_is_before_its_line_break() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn above_the_text_is_its_start_and_below_it_its_end() {
     let text = "ab\r\ncd\r\n中";
     let at = |x, y| hit_scrolled(text, x, y, ScrollPosition::default());
@@ -101,7 +95,6 @@ fn above_the_text_is_its_start_and_below_it_its_end() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_scrolled_view_moves_the_lines() {
     let text: String = (0..100).map(|line| format!("{line:02}\n")).collect();
     let scroll = ScrollPosition {
@@ -122,7 +115,6 @@ fn a_scrolled_view_moves_the_lines() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_double_click_takes_the_word_the_blanks_or_the_punctuation() {
     let cases: [(&str, usize, Range<usize>); 14] = [
         ("foo_1 bar", 2, 0..5),
@@ -148,7 +140,6 @@ fn a_double_click_takes_the_word_the_blanks_or_the_punctuation() {
 }
 
 #[test]
-#[ignore = "T-209: not implemented yet"]
 fn a_drag_by_words_takes_a_word_only_from_inside_it() {
     assert_eq!(dragged_word("foo bar", 5), 4..7);
     for byte in [3, 4, 7] {

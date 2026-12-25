@@ -60,6 +60,12 @@
 //! count with the one it saw last. It reads the clipboard only when they
 //! differ, and tells the `Session`, whose `+` register is the clipboard.
 //!
+//! # The mouse (T-209)
+//!
+//! [`layout::hit_test`] turns a point into a byte, and names no GPUI type. A
+//! click drops a half-typed chord and the marked text, and doesn't scroll the
+//! view. A drag past the top or the bottom does, for as long as it stays there.
+//!
 //! # Scrolling (T-206)
 //!
 //! [`layout::ScrollPosition`] holds where the view is scrolled to and where
@@ -137,6 +143,9 @@ mod ime;
 
 #[cfg(target_os = "macos")]
 mod input;
+
+#[cfg(target_os = "macos")]
+mod mouse;
 
 #[cfg(target_os = "macos")]
 mod save_prompt;

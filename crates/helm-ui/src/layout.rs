@@ -1,6 +1,6 @@
 //! The editor view's layout: which lines show, where a byte sits in a line,
 //! and what each selection covers on each line (T-204), and how far the view
-//! scrolls (T-206).
+//! scrolls (T-206), and which byte and word the mouse is on (T-209).
 //!
 //! Nothing here names a GPUI type, so it builds and tests on every platform,
 //! and `helm-bench` measures it. Every function works on the visible lines
@@ -223,27 +223,106 @@ pub fn selection_pieces(
 /// The byte the mouse is on, `x` and `y` points right of and below the
 /// viewport's top left corner (T-209).
 ///
+/// That is the byte before the character under the mouse, or the one after it
+/// from the middle of the character on. Characters that share one shape, such
+/// as a letter and its combining mark, count as one. Past a line's end it is
+/// the end of the line's text, above the first line the start of the text, and
+/// below the last line the end of the text.
+///
 /// `measure` gets the text of the line, with its line break, and gives how
 /// many points right of the line's start each byte column is drawn.
 pub fn hit_test<M: Fn(usize) -> f32>(
-    _buffer: &impl TextBuffer,
-    (_x, _y): (f32, f32),
-    _line_height: f32,
-    _scroll: ScrollPosition,
-    _measure: impl FnOnce(&str) -> M,
+    buffer: &impl TextBuffer,
+    (x, y): (f32, f32),
+    line_height: f32,
+    scroll: ScrollPosition,
+    measure: impl FnOnce(&str) -> M,
 ) -> Result<usize, TextError> {
-    todo!("T-209")
+    let row = scroll.line as f64 + f64::from((y + scroll.offset) / line_height).floor();
+    if row < 0.0 {
+        return Ok(0);
+    }
+    let line = row as usize;
+    if line >= buffer.len_lines() {
+        return Ok(buffer.len_bytes());
+    }
+    let text = buffer.line(line)?;
+    let at = measure(&text);
+    let text = without_line_break(&text);
+    let ends = text.char_indices().map(|(at, char)| at + char.len_utf8());
+    let bytes: Vec<usize> = [0].into_iter().chain(ends).collect();
+    // The last of the byte columns drawn at `x` or left of it.
+    let last_by = |x: f32| {
+        let after = bytes.partition_point(|&byte| at(byte) <= x);
+        bytes[after.saturating_sub(1)]
+    };
+    let before = last_by(x);
+    let next = bytes.partition_point(|&byte| byte <= before);
+    let column = match bytes.get(next) {
+        Some(&next) if x >= (at(before) + at(next)) / 2.0 => last_by(at(next)),
+        _ => before,
+    };
+    Ok(buffer.line_to_byte(line)? + column)
+}
+
+/// How a double-click sorts characters. These are the classes of
+/// [`helm_editor::Motion`]'s word motions.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Word,
+    Blank,
+    Punctuation,
+}
+
+fn class(char: char) -> Class {
+    if char.is_alphanumeric() || char == '_' {
+        Class::Word
+    } else if char.is_whitespace() {
+        Class::Blank
+    } else {
+        Class::Punctuation
+    }
+}
+
+/// The classes of the characters before and after byte column `byte`.
+fn classes(line: &str, byte: usize) -> (Option<Class>, Option<Class>) {
+    let (before, after) = line.split_at(byte);
+    (
+        before.chars().next_back().map(class),
+        after.chars().next().map(class),
+    )
+}
+
+/// The characters of class `of` on both sides of byte column `byte`.
+fn run(line: &str, byte: usize, of: Class) -> Range<usize> {
+    let (before, after) = line.split_at(byte);
+    let start = before.trim_end_matches(|char| class(char) == of).len();
+    let rest = after.trim_start_matches(|char| class(char) == of).len();
+    start..line.len() - rest
 }
 
 /// The byte columns a double-click at `byte` selects in `line`, which has no
 /// line break (T-209).
-pub fn word_at(_line: &str, _byte: usize) -> Range<usize> {
-    todo!("T-209")
+///
+/// That is a word, a run of punctuation or a run of blanks. Between two of
+/// them a word wins, and otherwise the one after `byte`, as in VS Code. After
+/// punctuation that ends the line it is nothing.
+pub fn word_at(line: &str, byte: usize) -> Range<usize> {
+    match classes(line, byte) {
+        (Some(Class::Word), _) => run(line, byte, Class::Word),
+        (_, Some(after)) => run(line, byte, after),
+        (Some(Class::Blank), None) => run(line, byte, Class::Blank),
+        _ => byte..byte,
+    }
 }
 
-/// The byte columns that dragging a double-click to `byte` takes in (T-209).
-pub fn dragged_word(_line: &str, _byte: usize) -> Range<usize> {
-    todo!("T-209")
+/// The byte columns that dragging a double-click to `byte` takes in: the word
+/// if `byte` is inside one, and otherwise only up to `byte`, as in VS Code.
+pub fn dragged_word(line: &str, byte: usize) -> Range<usize> {
+    match classes(line, byte) {
+        (Some(Class::Word), Some(Class::Word)) => run(line, byte, Class::Word),
+        _ => byte..byte,
+    }
 }
 
 /// `line` without the line break it may end in. A line holds no other break.

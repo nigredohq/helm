@@ -30,7 +30,7 @@ impl RootView {
         }
     }
 
-    fn buffer(&self) -> &Buffer {
+    pub(crate) fn buffer(&self) -> &Buffer {
         self.set
             .get(self.editor.buffer())
             .expect("the editor's buffer is in the set")
@@ -61,7 +61,7 @@ impl RootView {
     }
 
     /// Whether text can go in now. If not, a key-down does nothing either.
-    fn takes_text(&self) -> bool {
+    pub(crate) fn takes_text(&self) -> bool {
         self.files.prompt.is_none() && !self.files.blocks_keys()
     }
 
@@ -262,14 +262,18 @@ impl EntityInputHandler for RootView {
         self.view.read(cx).bounds_for(&text, bytes, window).ok()
     }
 
-    /// T-209 brings the mouse.
     fn character_index_for_point(
         &mut self,
-        _: Point<Pixels>,
-        _: &mut Window,
-        _: &mut Context<Self>,
+        point: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> Option<usize> {
-        None
+        let view = self.view.read(cx);
+        if view.marked().is_some() {
+            // The view finds bytes of the buffer, which hasn't got that text.
+            return None;
+        }
+        self.buffer().byte_to_utf16(view.hit(point, window)).ok()
     }
 }
 

@@ -65,7 +65,7 @@ impl Files {
 }
 
 impl RootView {
-    fn version(&self) -> Version {
+    pub(crate) fn version(&self) -> Version {
         self.set
             .version(self.editor.buffer())
             .expect("the editor's buffer is in the set")
@@ -229,6 +229,7 @@ impl RootView {
         let old_editor = std::mem::replace(&mut self.editor, Editor::new(id, format));
         let old_set = std::mem::replace(&mut self.set, set);
         self.keys.cancel();
+        self.drag = None;
         let snapshot = self.set.snapshot(id).expect("just added");
         let version = snapshot.version();
         let selections = self.editor.selections().clone();

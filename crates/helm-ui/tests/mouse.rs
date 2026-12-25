@@ -122,7 +122,6 @@ impl Fixture<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_places_the_cursor(cx: &mut TestAppContext) {
     let text = "a\tb\r\n中😀é\r\nend";
     let mut f = open(cx, text);
@@ -134,7 +133,6 @@ fn a_click_places_the_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_past_the_text_goes_to_its_end(cx: &mut TestAppContext) {
     let mut f = open(cx, "ab\r\ncd");
     let past = f.at(0) + point(px(400.0), px(0.0));
@@ -148,7 +146,6 @@ fn a_click_past_the_text_goes_to_its_end(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_drag_selects_either_way(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two\nthree");
     f.down(4, 1, NONE);
@@ -162,7 +159,6 @@ fn a_drag_selects_either_way(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_shift_click_extends_the_primary_selection(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two three");
     f.click(5, 1, NONE);
@@ -176,7 +172,6 @@ fn a_shift_click_extends_the_primary_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn an_option_click_adds_a_cursor(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\ntwo\nthree");
     f.click(5, 1, OPTION);
@@ -187,7 +182,6 @@ fn an_option_click_adds_a_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn an_option_click_on_a_cursor_takes_it_away(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\ntwo");
     f.click(0, 1, OPTION);
@@ -198,7 +192,6 @@ fn an_option_click_on_a_cursor_takes_it_away(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn an_option_drag_adds_a_selection(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\ntwo\nthree");
     f.click(1, 1, NONE);
@@ -213,7 +206,6 @@ fn an_option_drag_adds_a_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_double_click_selects_a_word(cx: &mut TestAppContext) {
     let mut f = open(cx, "foo->  bar 中文;");
     for (byte, word) in [
@@ -229,7 +221,6 @@ fn a_double_click_selects_a_word(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_drag_after_a_double_click_goes_by_words(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two three four");
     f.click(5, 1, NONE);
@@ -243,7 +234,6 @@ fn a_drag_after_a_double_click_goes_by_words(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_triple_click_selects_a_line(cx: &mut TestAppContext) {
     let mut f = open(cx, "one\r\ntwo\r\nlast");
     f.click(6, 3, NONE);
@@ -258,7 +248,6 @@ fn a_triple_click_selects_a_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_drag_past_an_edge_scrolls_while_it_is_held(cx: &mut TestAppContext) {
     let mut f = open(cx, &lines_10k());
     let top = |f: &Fixture<'_>| f.view.read_with(f.cx, |view, cx| scroll(view, cx).line);
@@ -297,7 +286,6 @@ fn a_drag_past_an_edge_scrolls_while_it_is_held(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_doesnt_scroll(cx: &mut TestAppContext) {
     let mut f = open(cx, &lines_10k());
     // The last line is half cut off.
@@ -311,7 +299,6 @@ fn a_click_doesnt_scroll(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn an_edit_during_a_drag_ends_it(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two");
     f.down(6, 1, NONE);
@@ -321,7 +308,6 @@ fn an_edit_during_a_drag_ends_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_drops_a_half_typed_chord(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two");
     f.view.update(f.cx, |view, _| {
@@ -338,7 +324,6 @@ fn a_click_drops_a_half_typed_chord(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn a_click_drops_the_marked_text(cx: &mut TestAppContext) {
     let mut f = open(cx, "one two");
     f.view.update_in(f.cx, |view, window, cx| {
@@ -352,7 +337,6 @@ fn a_click_drops_the_marked_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-209: not implemented yet"]
 fn macos_can_ask_which_character_is_at_a_point(cx: &mut TestAppContext) {
     let mut f = open(cx, "😀b");
     let position = f.at(4);
