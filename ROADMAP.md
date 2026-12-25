@@ -74,11 +74,12 @@ flowchart TB
     gate --> t201 & t202
     t201 & t202 --> t204
     t204 --> t205 --> t206
-    t206 --> t214 --> t215
+    t206 --> t214
+    t209 --> t215
     t202 & t214 --> t207
     t207 --> t208 --> t209
     t207 --> t211
-    t208 & t209 & t211 --> t213
+    t208 & t209 & t211 & t215 --> t213
 ```
 
 T-201 answered Phase 2's open question: GPUI's test support and a native Metal first frame both run on GitHub's standard `macos-latest` runner (PR #74). gpui's license exceptions are settled ([ADR 0021](docs/adr/0021-gpui-license-exceptions-by-name.md)).
