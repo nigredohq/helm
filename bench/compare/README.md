@@ -2,7 +2,7 @@
 
 This directory measures Helm, VS Code and Zed (and RSCode, if it is installed) on one Mac, the same way for all three, and writes the numbers to a JSON file in [results/](results/). The top-level README's comparison table comes from that file.
 
-Helm can't open a file yet. Until T-207 lands, Helm's column reads "not built yet", and the README keeps a note in place of the table.
+For Helm, the script measures only the launch with no file. Helm can't open a folder yet, and its macOS window title doesn't name the open file. [METHOD.md](METHOD.md)'s caveats say more.
 
 ## Running it
 
