@@ -3,7 +3,6 @@
 use helm_ui::layout::number_digits;
 
 #[test]
-#[ignore = "T-215: not implemented yet"]
 fn the_column_is_as_wide_as_the_last_number_and_at_least_two_digits() {
     for (lines, digits) in [
         (1, 2),

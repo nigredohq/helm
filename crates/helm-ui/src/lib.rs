@@ -23,6 +23,13 @@
 //! them. It names no GPUI type, so its tests and benchmarks run on every
 //! platform. The macOS view shapes and paints what it says.
 //!
+//! # Line numbers (T-215)
+//!
+//! The view draws a number left of each visible line, and a background behind
+//! each line with a cursor. The numbers' column is as wide as the last line's
+//! number needs, so an edit can move the code sideways and a scroll can't.
+//! GPUI's own cache keeps the numbers' layouts from one frame to the next.
+//!
 //! # Keyboard input (T-205)
 //!
 //! Every key-down becomes a `helm_editor::KeyEvent` and goes through one

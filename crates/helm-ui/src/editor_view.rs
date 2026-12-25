@@ -1,7 +1,8 @@
 //! The editor view: draws the visible lines of one buffer, with its cursors
-//! and selections (T-204), scrolls (T-206), and shows marked text (T-208).
+//! and selections (T-204), scrolls (T-206), and shows marked text (T-208) and
+//! line numbers (T-215).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use gpui::{
@@ -12,10 +13,10 @@ use gpui::{
 use helm_editor::{Selection, Selections};
 use helm_text::{TextBuffer, TextError, Version};
 
-use crate::app::TEXT_GAP;
+use crate::app::{TEXT_GAP, TEXT_LEFT};
 use crate::layout::{
-    LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, hit_test, selection_pieces, visible_lines,
-    without_line_break,
+    LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, hit_test, number_digits, selection_pieces,
+    visible_lines, without_line_break,
 };
 use crate::theme::Theme;
 
@@ -23,6 +24,8 @@ use crate::theme::Theme;
 const FONT_FAMILY: &str = "Menlo";
 const FONT_SIZE: f32 = 13.0;
 const CURSOR_WIDTH: f32 = 2.0;
+/// Between the line numbers and the code.
+const NUMBERS_GAP: f32 = 20.0;
 /// How far a selection that takes in a line break runs past the text.
 const LINE_BREAK_WIDTH: f32 = 8.0;
 
@@ -38,7 +41,8 @@ pub struct EditorView<B> {
     theme: Theme,
     /// What an input method is composing, drawn where each selection starts.
     marked: Option<Marked>,
-    /// The viewport's top left corner in the window when it was last drawn.
+    /// Where the first visible line's code started in the window when the view
+    /// was last drawn, if it wasn't scrolled by part of a line.
     origin: Point<Pixels>,
     /// The viewport's height in points when the view was last drawn.
     height: f32,
@@ -48,6 +52,10 @@ pub struct EditorView<B> {
     lines_version: Version,
     #[cfg(feature = "test-support")]
     shaped: Vec<usize>,
+    #[cfg(feature = "test-support")]
+    numbers: Vec<(usize, bool)>,
+    #[cfg(feature = "test-support")]
+    code_left: f32,
 }
 
 /// Text an input method is composing (T-208). The buffer doesn't have it.
@@ -84,6 +92,10 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             lines_version: version,
             #[cfg(feature = "test-support")]
             shaped: Vec::new(),
+            #[cfg(feature = "test-support")]
+            numbers: Vec::new(),
+            #[cfg(feature = "test-support")]
+            code_left: 0.0,
         }
     }
 
@@ -192,13 +204,13 @@ impl<B: TextBuffer + 'static> EditorView<B> {
     /// The line numbers last drawn, and whether each line is highlighted.
     #[cfg(feature = "test-support")]
     pub(crate) fn line_numbers(&self) -> Vec<(usize, bool)> {
-        todo!("T-215")
+        self.numbers.clone()
     }
 
     /// Where the code last started, from the view's left edge.
     #[cfg(feature = "test-support")]
     pub(crate) fn code_left(&self) -> f32 {
-        todo!("T-215")
+        self.code_left
     }
 
     /// Where the view is scrolled to.
@@ -258,7 +270,9 @@ impl<B: TextBuffer + 'static> EditorView<B> {
 
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let len_lines = self.buffer.len_lines();
-        self.origin = bounds.origin;
+        let numbers_width = numbers_width(len_lines, window);
+        let code_left = px(TEXT_LEFT) + numbers_width + px(NUMBERS_GAP);
+        self.origin = bounds.origin + point(code_left, px(0.0));
         self.height = f32::from(bounds.size.height);
         // The window's height or the text may have changed since the scroll.
         self.scroll = self
@@ -295,13 +309,30 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             bounds.top() + px(rows * LINE_HEIGHT - offset)
         };
         let bar = |line: usize, x: Pixels, width: Pixels, color: u32| {
-            let origin = point(bounds.left() + x, top(line));
+            let origin = point(bounds.left() + code_left + x, top(line));
             fill(
                 Bounds::new(origin, size(width, px(LINE_HEIGHT))),
                 rgb(color),
             )
         };
 
+        // Marked text is drawn where each selection starts.
+        let marked_at = self.marked.as_ref().map(|_| {
+            let all = self.selections.as_slice().iter();
+            let starts = all.map(|selection| Selection::cursor(selection.start()));
+            let starts = Selections::new(starts.collect(), self.selections.primary_index())
+                .expect("as many as there were");
+            selection_pieces(&self.buffer, &starts, visible.clone())
+                .expect("the selections are in the buffer's text")
+        });
+        let with_cursor = marked_at.as_ref().unwrap_or(&pieces).iter();
+        let current: HashSet<usize> = with_cursor
+            .filter(|piece| piece.cursor.is_some())
+            .map(|piece| piece.line)
+            .collect();
+        for &line in &current {
+            window.paint_quad(bar(line, -code_left, bounds.size.width, self.theme.ground));
+        }
         for piece in pieces.iter().filter(|piece| !piece.range.is_empty()) {
             let line = &self.lines[&piece.line];
             let left = line.x(piece.range.start);
@@ -312,7 +343,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             window.paint_quad(bar(piece.line, left, right - left, self.theme.selection));
         }
         let paint = |text: &ShapedLine, line, x, window: &mut Window, cx: &mut App| {
-            let origin = point(bounds.left() + x, top(line));
+            let origin = point(bounds.left() + code_left + x, top(line));
             let painted = text.paint(origin, px(LINE_HEIGHT), window, cx);
             if let Err(error) = painted
                 && cfg!(debug_assertions)
@@ -320,22 +351,34 @@ impl<B: TextBuffer + 'static> EditorView<B> {
                 eprintln!("helm: line {line} was not drawn: {error}");
             }
         };
-        for line in visible.clone() {
+        #[cfg(feature = "test-support")]
+        {
+            let numbers = visible
+                .clone()
+                .map(|line| (line + 1, current.contains(&line)));
+            self.numbers = numbers.collect();
+            self.code_left = f32::from(code_left);
+        }
+        for line in visible {
+            let color = if current.contains(&line) {
+                self.theme.ink
+            } else {
+                self.theme.faint
+            };
+            // GPUI keeps the last frame's layouts, so this lays out only the
+            // numbers that come into view.
+            let number = shape((line + 1).to_string(), color, None, window);
+            let left = -px(NUMBERS_GAP) - number.width;
+            paint(&number, line, left, window, cx);
             paint(&self.lines[&line].shaped, line, px(0.0), window, cx);
         }
-        if let Some(marked) = &self.marked {
+        if let (Some(marked), Some(pieces)) = (&self.marked, marked_at) {
             // Over the text, where the commit will put it.
             let text = marked.shape(self.theme.ink, window);
             let cursor = text.x_for_index(marked.selected.end);
-            let all = self.selections.as_slice().iter();
-            let starts = all.map(|selection| Selection::cursor(selection.start()));
-            let starts = Selections::new(starts.collect(), self.selections.primary_index())
-                .expect("as many as there were");
-            let pieces = selection_pieces(&self.buffer, &starts, visible)
-                .expect("the selections are in the buffer's text");
             for piece in pieces {
                 let x = self.lines[&piece.line].x(piece.range.start);
-                window.paint_quad(bar(piece.line, x, text.width, self.theme.surface));
+                window.paint_quad(bar(piece.line, x, text.width, self.theme.ground));
                 paint(&text, piece.line, x, window, cx);
                 let x = x + cursor;
                 window.paint_quad(bar(piece.line, x, px(CURSOR_WIDTH), self.theme.ink));
@@ -368,6 +411,15 @@ impl<B: TextBuffer + 'static> Render for EditorView<B> {
             .size_full(),
         )
     }
+}
+
+/// The width of the column of line numbers.
+fn numbers_width(len_lines: usize, window: &Window) -> Pixels {
+    let text_system = window.text_system();
+    let digit = text_system
+        .ch_advance(text_system.resolve_font(&font(FONT_FAMILY)), px(FONT_SIZE))
+        .expect("every font Helm draws with has a 0");
+    (digit * number_digits(len_lines) as f32).ceil()
 }
 
 /// `text`, which has no line break, in the editor's font.

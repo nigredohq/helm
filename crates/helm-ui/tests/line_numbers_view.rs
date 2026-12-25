@@ -95,7 +95,6 @@ impl Fixture<'_> {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn an_empty_buffer_shows_one_highlighted_line(cx: &mut TestAppContext) {
     let f = open(cx, "");
     assert_eq!(f.numbers(), [1]);
@@ -104,7 +103,6 @@ fn an_empty_buffer_shows_one_highlighted_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn an_empty_last_line_has_a_number(cx: &mut TestAppContext) {
     for (text, last) in [("a\nb", 2), ("a\nb\n", 3), ("a\r\nb\r\n", 3)] {
         let f = open(cx, text);
@@ -113,7 +111,6 @@ fn an_empty_last_line_has_a_number(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn the_numbers_scroll_with_the_text(cx: &mut TestAppContext) {
     let mut f = open(cx, &lines(500));
     let height = f.view.read_with(f.cx, viewport_height);
@@ -130,7 +127,6 @@ fn the_numbers_scroll_with_the_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn the_code_moves_when_the_numbers_get_wider(cx: &mut TestAppContext) {
     let mut f = open(cx, &lines(99));
     assert_eq!(f.code_left(), TWO_DIGITS);
@@ -148,7 +144,6 @@ fn the_code_moves_when_the_numbers_get_wider(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn scrolling_does_not_change_the_width(cx: &mut TestAppContext) {
     let mut f = open(cx, &lines(1_000));
     let left = f.code_left();
@@ -158,7 +153,6 @@ fn scrolling_does_not_change_the_width(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn each_line_with_a_cursor_is_highlighted_once(cx: &mut TestAppContext) {
     let mut f = open(cx, "abc\ndef\nghi");
     let option = Modifiers {
@@ -178,7 +172,6 @@ fn each_line_with_a_cursor_is_highlighted_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn a_selection_highlights_the_line_of_its_cursor(cx: &mut TestAppContext) {
     let mut f = open(cx, "abc\ndef\nghi");
     f.press("shift-down shift-down");
@@ -188,7 +181,6 @@ fn a_selection_highlights_the_line_of_its_cursor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn the_lines_of_marked_text_are_highlighted(cx: &mut TestAppContext) {
     let mut f = open(cx, "abc\ndef\nghi");
     let below = f.position(4) + point(px(1.0), px(1.0));
@@ -205,7 +197,6 @@ fn the_lines_of_marked_text_are_highlighted(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn a_click_on_a_number_goes_to_the_lines_start(cx: &mut TestAppContext) {
     let mut f = open(cx, "abc\ndef\nghi");
     let start = f.position(4) + point(px(0.0), px(LINE_HEIGHT / 2.0));
@@ -220,7 +211,6 @@ fn a_click_on_a_number_goes_to_the_lines_start(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-#[ignore = "T-215: not implemented yet"]
 fn the_numbers_are_not_lines_of_text(cx: &mut TestAppContext) {
     let mut f = open(cx, "abc\ndef");
     f.view.update(f.cx, |view, cx| take_shaped_lines(view, cx));
