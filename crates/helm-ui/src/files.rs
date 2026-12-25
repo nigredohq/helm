@@ -154,14 +154,19 @@ impl RootView {
     }
 
     /// Whether the window's close button may close it now. If not, it asks as
-    /// [`Request::Close`] does. A load needn't end first, because the buffer
-    /// it replaces has nothing to lose.
+    /// [`Request::Close`] does. It waits for saves, running or queued. A load
+    /// needn't end first, because the buffer it replaces has nothing to lose.
     pub(crate) fn should_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.files.prompt.is_some() {
             return false;
         }
-        let saving = matches!(self.files.running, Some(Work::Save));
-        if !saving && self.files.queue.is_empty() && !self.modified() {
+        let saving = matches!(self.files.running, Some(Work::Save))
+            || self
+                .files
+                .queue
+                .iter()
+                .any(|r| matches!(r, Request::Save { .. }));
+        if !saving && !self.modified() {
             return true;
         }
         self.carry_out([Request::Close { force: false }], window, cx);
@@ -177,7 +182,6 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let reload = path.is_none() || path == self.files.path;
         self.files.status = None;
         cx.notify();
         let Some(path) = path.or_else(|| self.files.path.clone()) else {
@@ -186,11 +190,19 @@ impl RootView {
         self.files.running = Some(Work::Load);
         let load = cx.background_executor().spawn({
             let path = path.clone();
+            let own = self.files.path.clone();
             async move {
                 #[cfg(feature = "test-support")]
                 crate::test_support::record("load");
-                // Building the buffer takes time in a large file too.
-                file::load(&path).map(|loaded| (Buffer::from(loaded.text.as_str()), loaded.format))
+                match file::load(&path) {
+                    // Building the buffer takes time in a large file too.
+                    Ok(loaded) => Ok((Buffer::from(loaded.text.as_str()), loaded.format)),
+                    // A new file, unless it is the window's own, now deleted.
+                    Err(FileError::NotFound) if !own.is_some_and(|own| same_path(&own, &path)) => {
+                        Ok((Buffer::from(""), FileFormat::default()))
+                    }
+                    Err(error) => Err(error),
+                }
             }
         });
         cx.spawn_in(window, async move |root, cx| {
@@ -200,9 +212,6 @@ impl RootView {
                 root.files.running = None;
                 match loaded {
                     Ok((buffer, format)) => root.show(buffer, format, path, cx),
-                    Err(FileError::NotFound) if !reload => {
-                        root.show(Buffer::from(""), FileFormat::default(), path, cx);
-                    }
                     Err(error) => {
                         let error = format!("Couldn't open {}: {error}", file_name(&path));
                         if launch {
@@ -321,6 +330,18 @@ impl RootView {
         }
         self.run_queue(window, cx);
     }
+}
+
+/// Whether two paths to a file that isn't there name the same file. It reads
+/// the disk, so it runs on a worker.
+fn same_path(a: &Path, b: &Path) -> bool {
+    let resolve = |path: &Path| {
+        let path = std::path::absolute(path).ok()?;
+        // The file is gone, but its directory may still resolve.
+        let directory = path.parent()?.canonicalize().ok()?;
+        Some(directory.join(path.file_name()?))
+    };
+    a == b || resolve(a).is_some_and(|a| Some(a) == resolve(b))
 }
 
 /// `path`'s last part, or all of it if it has none, as `/` doesn't.

@@ -83,8 +83,10 @@ pub(crate) fn save_prompt(
             div()
                 .debug_selector(|| "save-prompt".into())
                 .flex_none()
-                .w(px(WIDTH))
-                .max_w_full()
+                // Not `w(WIDTH).max_w_full()`: GPUI then works out the height
+                // at the full width, before the buttons wrap.
+                .w_full()
+                .max_w(px(WIDTH))
                 .p(px(PADDING))
                 .bg(rgb(ground))
                 .border_1()
