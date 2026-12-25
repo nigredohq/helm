@@ -200,3 +200,18 @@ pub fn marked(view: &RootView, cx: &gpui::App) -> Option<String> {
     let marked = view.view.read(cx).marked()?;
     Some(marked.text.clone())
 }
+
+/// Puts `text` on the clipboard as another app does.
+pub fn copy_elsewhere(_view: &mut RootView, _text: &str, _cx: &mut gpui::Context<RootView>) {
+    todo!("T-209")
+}
+
+/// The text of the session's `+` register, as Vim's `"+p` puts it.
+pub fn clipboard_register(_view: &RootView) -> Option<String> {
+    todo!("T-209")
+}
+
+/// Switches the window to Vim's keymap, in normal mode.
+pub fn use_vim(_view: &mut RootView) {
+    todo!("T-209")
+}

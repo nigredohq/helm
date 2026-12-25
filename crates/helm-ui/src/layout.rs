@@ -220,6 +220,32 @@ pub fn selection_pieces(
     Ok(pieces)
 }
 
+/// The byte the mouse is on, `x` and `y` points right of and below the
+/// viewport's top left corner (T-209).
+///
+/// `measure` gets the text of the line, with its line break, and gives how
+/// many points right of the line's start each byte column is drawn.
+pub fn hit_test<M: Fn(usize) -> f32>(
+    _buffer: &impl TextBuffer,
+    (_x, _y): (f32, f32),
+    _line_height: f32,
+    _scroll: ScrollPosition,
+    _measure: impl FnOnce(&str) -> M,
+) -> Result<usize, TextError> {
+    todo!("T-209")
+}
+
+/// The byte columns a double-click at `byte` selects in `line`, which has no
+/// line break (T-209).
+pub fn word_at(_line: &str, _byte: usize) -> Range<usize> {
+    todo!("T-209")
+}
+
+/// The byte columns that dragging a double-click to `byte` takes in (T-209).
+pub fn dragged_word(_line: &str, _byte: usize) -> Range<usize> {
+    todo!("T-209")
+}
+
 /// `line` without the line break it may end in. A line holds no other break.
 pub(crate) fn without_line_break(line: &str) -> &str {
     line.trim_end_matches(['\r', '\n'])
