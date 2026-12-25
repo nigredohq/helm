@@ -251,7 +251,7 @@ impl RootView {
 
     /// If the text or the selections differ from what the view has, redraws
     /// and scrolls the primary cursor into view.
-    fn show_changes(&self, cx: &mut Context<Self>) {
+    pub(crate) fn show_changes(&self, cx: &mut Context<Self>) {
         let snapshot = self
             .set
             .snapshot(self.editor.buffer())

@@ -79,6 +79,11 @@
 //! the following request. NF-3 times process exit after this submission.
 //! GPUI exposes no callback for the moment the display shows the frame.
 //!
+//! # Timing keys and frames (T-213)
+//!
+//! With the `perf-probe` feature, `perf_probe` runs a script in the real app
+//! and reports how long each key or frame took. No shipped build has it.
+//!
 //! # How the app quits on macOS
 //!
 //! GPUI 0.2.2 quits by sending `terminate:` to `NSApplication`, and AppKit
@@ -107,6 +112,9 @@ mod files;
 
 #[cfg(target_os = "macos")]
 mod input;
+
+#[cfg(feature = "perf-probe")]
+pub mod perf_probe;
 
 #[cfg(target_os = "macos")]
 mod save_prompt;

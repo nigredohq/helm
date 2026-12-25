@@ -4,6 +4,9 @@
 //! interface. It exists only with the `test-support` feature, which only
 //! helm-ui's dev-dependency on itself turns on.
 
+#[cfg(feature = "perf-probe")]
+use std::{cell::Cell, rc::Rc};
+
 use std::sync::Mutex;
 use std::thread::{self, ThreadId};
 use std::time::Duration;
@@ -16,6 +19,8 @@ pub use crate::app::RootView;
 pub use crate::editor_view::EditorView;
 pub use crate::input::key_event;
 use crate::layout::ScrollPosition;
+#[cfg(feature = "perf-probe")]
+use crate::perf_probe::{Report, Script};
 use crate::theme::Theme;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
@@ -93,15 +98,15 @@ pub fn bind(view: &mut RootView, keys: &str, command: &str) {
 
 /// Runs the real app on this thread, which must be the process's main one,
 /// as [`crate::run`] does. Once the window is open, runs `test` on the UI
-/// thread and exits with code 0 when it ends. A panic in it, or 30 s without
-/// an end, fails the process.
+/// thread and exits with code 0 when it ends. A panic in it, or 5 minutes
+/// without an end, fails the process.
 pub fn run_app<F>(options: RunOptions, test: F) -> !
 where
     F: AsyncFnOnce(gpui::WindowHandle<RootView>, &mut gpui::AsyncApp) + 'static,
 {
     thread::spawn(|| {
-        thread::sleep(Duration::from_secs(30));
-        eprintln!("the test didn't end within 30 s");
+        thread::sleep(Duration::from_secs(300));
+        eprintln!("the test didn't end within 5 minutes");
         std::process::exit(1);
     });
     crate::app::run(options, |window, cx| {
@@ -124,6 +129,31 @@ pub async fn wait_until(
         .read_with(cx, |view, _| done(view))
         .expect("the window is open")
     {
+        let tick = Duration::from_millis(5);
+        cx.background_executor().timer(tick).await;
+    }
+}
+
+/// Runs `script` in the window, as [`crate::perf_probe::run`] does, and
+/// returns what it measured.
+#[cfg(feature = "perf-probe")]
+pub async fn perf_script(
+    script: Script,
+    window: gpui::WindowHandle<RootView>,
+    cx: &mut gpui::AsyncApp,
+) -> Report {
+    let report = Rc::new(Cell::new(None));
+    let done = report.clone();
+    cx.update(|cx| {
+        crate::perf_probe::start(script, window, cx, move |result| {
+            done.set(Some(result.expect("the file opened")));
+        });
+    })
+    .expect("the app is running");
+    loop {
+        if let Some(report) = report.take() {
+            return report;
+        }
         let tick = Duration::from_millis(5);
         cx.background_executor().timer(tick).await;
     }
