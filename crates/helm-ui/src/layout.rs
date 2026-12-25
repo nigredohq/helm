@@ -227,8 +227,8 @@ pub fn selection_pieces(
     Ok(pieces)
 }
 
-/// The byte the mouse is on, `x` and `y` points right of and below the
-/// viewport's top left corner (T-209).
+/// The byte the mouse is on (T-209), `x` points right of the start of the
+/// code and `y` points below the top of the viewport.
 ///
 /// That is the byte before the character under the mouse, or the one after it
 /// from the middle of the character on. Characters that share one shape, such

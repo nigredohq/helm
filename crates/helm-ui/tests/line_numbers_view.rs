@@ -96,10 +96,14 @@ impl Fixture<'_> {
 
 #[gpui::test]
 fn an_empty_buffer_shows_one_highlighted_line(cx: &mut TestAppContext) {
-    let f = open(cx, "");
+    let mut f = open(cx, "");
     assert_eq!(f.numbers(), [1]);
     assert_eq!(f.highlighted(), [1]);
     assert_eq!(f.code_left(), TWO_DIGITS);
+    // Clicks and the input method measure from the same place.
+    let card = f.cx.debug_bounds("editor-card").expect("it is drawn");
+    let code = card.left() + px(1.0 + TWO_DIGITS);
+    assert_eq!(f.position(0).x, code);
 }
 
 #[gpui::test]
@@ -194,6 +198,17 @@ fn the_lines_of_marked_text_are_highlighted(cx: &mut TestAppContext) {
     });
     f.cx.run_until_parked();
     assert_eq!(f.highlighted(), [1, 2]);
+}
+
+#[gpui::test]
+fn marked_text_highlights_the_start_of_a_selection(cx: &mut TestAppContext) {
+    let mut f = open(cx, "abc\ndef\nghi");
+    f.press("shift-down shift-down");
+    f.view.update_in(f.cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(None, "に", None, window, cx);
+    });
+    f.cx.run_until_parked();
+    assert_eq!(f.highlighted(), [1]);
 }
 
 #[gpui::test]
