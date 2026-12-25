@@ -57,7 +57,7 @@ impl RootView {
         }
         self.keys.cancel();
         // Before the marked text goes, which may scroll.
-        let byte = self.view.read(cx).click(event.position, window);
+        let byte = self.view.read(cx).hit(event.position, window);
         self.cancel_marked(cx);
 
         let unit = match event.click_count {
@@ -148,7 +148,7 @@ impl RootView {
         }
     }
 
-    /// How far below the viewport the dragging mouse is, or above it if less
+    /// How far below the card's text the dragging mouse is, or above it if less
     /// than zero.
     fn outside(&self, cx: &Context<Self>) -> f32 {
         let drag = self.drag.as_ref();

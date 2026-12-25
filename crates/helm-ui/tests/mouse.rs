@@ -386,9 +386,15 @@ fn a_click_in_the_cards_margin_is_on_a_line_that_shows(cx: &mut TestAppContext) 
     // The last line ends where the viewport does.
     let rest = LINE_HEIGHT - height % LINE_HEIGHT;
     f.wheel(10.0 * LINE_HEIGHT);
-    f.down_at(first - point(px(0.0), px(LINE_HEIGHT / 2.0 + 5.0)), 1, NONE);
+    let above = first - point(px(0.0), px(LINE_HEIGHT / 2.0 + 5.0));
+    f.down_at(above, 1, NONE);
+    // A hand that shakes selects nothing and scrolls nothing.
+    f.drag_to(above + point(px(1.0), px(0.0)));
+    f.cx.executor().advance_clock(Duration::from_millis(100));
+    f.cx.run_until_parked();
     f.up();
     assert_eq!((f.top(), f.line()), (10, 10));
+    assert!(f.primary().is_empty());
 
     f.wheel(rest);
     let below = first + point(px(0.0), px(height - LINE_HEIGHT / 2.0 + 5.0));

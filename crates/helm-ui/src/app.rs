@@ -42,7 +42,7 @@ const CARD_RADIUS: f32 = 8.0;
 /// What `border_1` draws.
 const CARD_BORDER: f32 = 1.0;
 /// Inside the card's border, above and below the text.
-const TEXT_GAP: f32 = 10.0;
+pub(crate) const TEXT_GAP: f32 = 10.0;
 /// Inside the card's border, left of the text.
 const TEXT_LEFT: f32 = 16.0;
 /// Room for the title row, the card's frame and one line of text.
