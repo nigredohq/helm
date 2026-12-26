@@ -2,9 +2,11 @@
 //! dispatcher they go through (T-205).
 
 use helm_editor::{
-    Binding, Command, CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers, Motion,
-    Request, vscode,
+    Binding, Command, CommandFn, CommandRegistry, Dispatcher, Key, KeyEvent, Keystroke, Modifiers,
+    Motion, Request, vscode,
 };
+
+use crate::clipboard;
 
 /// A command that moves the cursors by one viewport (T-206).
 pub(crate) struct PageCommand {
@@ -51,6 +53,9 @@ const PAGE_COMMANDS: [PageCommand; 4] = [
 /// Opens macOS's emoji picker (T-208).
 pub(crate) const EMOJI_PICKER: &str = "ui.emoji_picker";
 
+/// Types what is on the clipboard (T-209).
+pub(crate) const PASTE: &str = "ui.paste";
+
 /// The page command with id `id`, if it is one.
 pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
     PAGE_COMMANDS.iter().find(|command| command.id == id)
@@ -69,13 +74,21 @@ pub(crate) fn dispatcher() -> Dispatcher {
     let commands = PAGE_COMMANDS
         .iter()
         .map(|command| (command.id, command.title, command.keys))
-        .chain([(EMOJI_PICKER, "Emoji and symbols", "ctrl-cmd-space")]);
-    for (id, title, keys) in commands {
+        .chain([
+            (EMOJI_PICKER, "Emoji and symbols", "ctrl-cmd-space"),
+            (PASTE, "Paste", "cmd-v"),
+        ])
+        .map(|(id, title, keys)| (id, title, keys, (|_| Ok(())) as CommandFn))
+        .chain([
+            ("ui.cut", "Cut", "cmd-x", clipboard::cut as CommandFn),
+            ("ui.copy", "Copy", "cmd-c", clipboard::copy),
+        ]);
+    for (id, title, keys, run) in commands {
         registry
             .register(Command {
                 id: id.into(),
                 title,
-                run: |_| Ok(()),
+                run,
             })
             .expect("a valid id, registered once");
         let binding = Binding::run(keys, id).expect("valid keys");

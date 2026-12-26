@@ -2687,6 +2687,7 @@ dependencies = [
  "helm-terminal",
  "helm-text",
  "helm-ui",
+ "objc2-app-kit",
  "tempfile",
  "unicode-width",
 ]

@@ -4,9 +4,10 @@ use std::time::Instant;
 
 use gpui::{
     App, AppContext, Application, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
-    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, canvas,
-    div, point, prelude::FluentBuilder, px, rgb, size,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Render, Styled, TitlebarOptions, Window, WindowAppearance,
+    WindowBounds, WindowHandle, WindowOptions, canvas, div, point, prelude::FluentBuilder, px, rgb,
+    size,
 };
 use helm_editor::{
     Dispatcher, Editor, KeyEvent, KeyState, Motion, Resolution, Session, editor_commands,
@@ -14,10 +15,12 @@ use helm_editor::{
 use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
+use crate::clipboard::Clipboard;
 use crate::editor_view::EditorView;
 use crate::files::Files;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::mouse::Drag;
 use crate::save_prompt::{Answer, save_prompt};
 use crate::theme::Theme;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
@@ -39,7 +42,7 @@ const CARD_RADIUS: f32 = 8.0;
 /// What `border_1` draws.
 const CARD_BORDER: f32 = 1.0;
 /// Inside the card's border, above and below the text.
-const TEXT_GAP: f32 = 10.0;
+pub(crate) const TEXT_GAP: f32 = 10.0;
 /// Inside the card's border, left of the text.
 const TEXT_LEFT: f32 = 16.0;
 /// Room for the title row, the card's frame and one line of text.
@@ -90,13 +93,16 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
 pub struct RootView {
     /// One per app, as is `session`. The app has one window.
     pub(crate) dispatcher: Dispatcher,
-    session: Session,
+    pub(crate) session: Session,
+    pub(crate) clipboard: Clipboard,
     pub(crate) set: BufferSet,
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
     pub(crate) view: Entity<EditorView<Snapshot>>,
     pub(crate) theme: Theme,
     pub(crate) files: Files,
+    /// The selection being made with the mouse.
+    pub(crate) drag: Option<Drag>,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
     started: Instant,
@@ -123,7 +129,9 @@ impl RootView {
         let focus = cx.focus_handle();
         window.focus(&focus);
         cx.observe_window_activation(window, |root, window, cx| {
-            if !window.is_window_active() {
+            if window.is_window_active() {
+                root.refresh_clipboard(cx);
+            } else {
                 root.keys.cancel();
                 root.cancel_marked(cx);
             }
@@ -144,6 +152,7 @@ impl RootView {
             keys: dispatcher.key_state(),
             dispatcher,
             session: Session::new(),
+            clipboard: Clipboard::default(),
             set,
             editor,
             view: cx.new(|cx| {
@@ -153,6 +162,7 @@ impl RootView {
             }),
             theme,
             files: Files::new(version),
+            drag: None,
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
@@ -198,6 +208,7 @@ impl RootView {
             }
             return;
         }
+        self.refresh_clipboard(cx);
         let Some(event) = key_event(&down.keystroke, window.capslock().on) else {
             return;
         };
@@ -247,6 +258,8 @@ impl RootView {
                         self.page(command, cx);
                     } else if id == input::EMOJI_PICKER {
                         window.show_character_palette();
+                    } else if id == input::PASTE {
+                        self.paste(cx);
                     }
                 }
             }
@@ -288,19 +301,28 @@ impl RootView {
     /// If the text or the selections differ from what the view has, redraws
     /// and scrolls the primary cursor into view.
     pub(crate) fn show_changes(&self, cx: &mut Context<Self>) {
+        if self.show_selections(cx) {
+            self.view.update(cx, |view, cx| view.show_cursor(cx));
+        }
+    }
+
+    /// If the text or the selections differ from what the view has, redraws.
+    /// Returns whether they did.
+    pub(crate) fn show_selections(&self, cx: &mut Context<Self>) -> bool {
         let snapshot = self
             .set
             .snapshot(self.editor.buffer())
             .expect("the editor's buffer is in the set");
         let version = snapshot.version();
         let selections = self.editor.selections();
-        if !self.view.read(cx).shows(version, selections) {
-            let selections = selections.clone();
-            self.view.update(cx, |view, cx| {
-                view.set_buffer(snapshot, version, selections, cx);
-                view.show_cursor(cx);
-            });
+        if self.view.read(cx).shows(version, selections) {
+            return false;
         }
+        let selections = selections.clone();
+        self.view.update(cx, |view, cx| {
+            view.set_buffer(snapshot, version, selections, cx);
+        });
+        true
     }
 }
 
@@ -347,6 +369,21 @@ impl Render for RootView {
                 canvas(
                     |_, _, _| {},
                     move |bounds, _, window, cx| {
+                        // A drag goes on outside the card, and the window.
+                        let moved = root.clone();
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                            if phase.bubble() {
+                                moved.update(cx, |root, cx| root.mouse_move(event, window, cx));
+                            }
+                        });
+                        let up = root.clone();
+                        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                            // GPUI gives a left button released with Ctrl held
+                            // as the right one.
+                            if phase.bubble() {
+                                up.update(cx, |root, _| root.drag = None);
+                            }
+                        });
                         window.handle_input(&focus, ElementInputHandler::new(bounds, root), cx);
                     },
                 )
@@ -383,6 +420,7 @@ impl Render for RootView {
                     .on_scroll_wheel(move |event, _, cx| {
                         view.update(cx, |view, cx| view.scroll_wheel(event, cx));
                     })
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .child(content),
             )
             .when_some(status, |root, status| {

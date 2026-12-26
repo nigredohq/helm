@@ -12,8 +12,9 @@ use gpui::{
 use helm_editor::{Selection, Selections};
 use helm_text::{TextBuffer, TextError, Version};
 
+use crate::app::TEXT_GAP;
 use crate::layout::{
-    LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, selection_pieces, visible_lines,
+    LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, hit_test, selection_pieces, visible_lines,
     without_line_break,
 };
 use crate::theme::Theme;
@@ -145,6 +146,30 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             self.origin + point(left, top),
             size(right - left, px(LINE_HEIGHT)),
         ))
+    }
+
+    /// The byte at `position` in the window, by the scroll of the last frame.
+    /// The card's margins above and below the viewport are on its first and
+    /// last lines, so a click there is on a line that shows.
+    pub(crate) fn hit(&self, position: Point<Pixels>, window: &Window) -> usize {
+        let at = position - self.origin;
+        let mut y = f32::from(at.y);
+        if self.outside(position) == 0.0 {
+            y = y.clamp(0.0, (self.height - 1.0).max(0.0));
+        }
+        let at = (f32::from(at.x), y);
+        hit_test(&self.buffer, at, LINE_HEIGHT, self.scroll, |text| {
+            let line = Line::shape(text.to_owned(), self.theme.ink, window);
+            move |byte| f32::from(line.x(byte))
+        })
+        .expect("the lines are in the buffer's text")
+    }
+
+    /// How far `position` is below the card's text and margins, or above them
+    /// if less than zero.
+    pub(crate) fn outside(&self, position: Point<Pixels>) -> f32 {
+        let y = f32::from(position.y - self.origin.y);
+        (y + TEXT_GAP).min(0.0) + (y - self.height - TEXT_GAP).max(0.0)
     }
 
     /// Whether the view already has this version and these selections.

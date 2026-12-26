@@ -52,6 +52,20 @@
 //! Escape, losing focus and the close button drop the marked text. GPUI 0.2.2
 //! can't tell the input method, which may keep its own copy.
 //!
+//! # The clipboard (T-209)
+//!
+//! Cut, copy and paste are `helm-ui`'s own commands. A copy is a
+//! `helm_editor::Request::SetClipboard`, as Vim's `"+y` is. Before each key,
+//! and when the window becomes active, Helm compares `NSPasteboard`'s change
+//! count with the one it saw last. It reads the clipboard only when they
+//! differ, and tells the `Session`, whose `+` register is the clipboard.
+//!
+//! # The mouse (T-209)
+//!
+//! [`layout::hit_test`] turns a point into a byte, and names no GPUI type. A
+//! click drops a half-typed chord and the marked text, and doesn't scroll the
+//! view. A drag past the top or the bottom does, for as long as it stays there.
+//!
 //! # Scrolling (T-206)
 //!
 //! [`layout::ScrollPosition`] holds where the view is scrolled to and where
@@ -116,6 +130,9 @@ pub mod theme;
 mod app;
 
 #[cfg(target_os = "macos")]
+mod clipboard;
+
+#[cfg(target_os = "macos")]
 mod editor_view;
 
 #[cfg(target_os = "macos")]
@@ -126,6 +143,9 @@ mod ime;
 
 #[cfg(target_os = "macos")]
 mod input;
+
+#[cfg(target_os = "macos")]
+mod mouse;
 
 #[cfg(target_os = "macos")]
 mod save_prompt;
