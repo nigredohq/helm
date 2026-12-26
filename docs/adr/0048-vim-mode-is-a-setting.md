@@ -19,6 +19,7 @@ Khakha left the details with "Take your judgment for the next questions." Claude
 
 - The file is `~/.config/helm/settings.toml`, or in `$XDG_CONFIG_HOME/helm` if that is set.
 - Helm reads the file at launch, when its window becomes active, and after each of its own saves. It doesn't watch the file.
+- `helm` finds the file and parses it, and `helm-ui` decides when to read it. On 26 December 2026 the `bench` check failed because `helm-ui` had the `toml` dependency. Khakha left the fix to Claude Code with "Do what your judgement tells is the correct thing".
 
 ## Consequences
 

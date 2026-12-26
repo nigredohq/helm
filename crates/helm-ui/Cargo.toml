@@ -26,8 +26,6 @@ helm-terminal = { path = "../helm-terminal" }
 helm-agent = { path = "../helm-agent" }
 # T-204: how many columns a character takes. gpui already builds it.
 unicode-width = "=0.2.3"
-# T-211: the settings file (ST-1). helm-bench already builds this version.
-toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 
 # T-201: GPUI is macOS-only, so the Linux build of helm-ui has no GPUI in it.
 # `runtime_shaders` compiles the Metal shaders when the app starts, so the

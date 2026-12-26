@@ -2605,6 +2605,7 @@ version = "0.1.0"
 dependencies = [
  "helm-ui",
  "tempfile",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -2689,7 +2690,6 @@ dependencies = [
  "helm-ui",
  "objc2-app-kit",
  "tempfile",
- "toml 1.2.3+spec-1.1.0",
  "unicode-width",
 ]
 

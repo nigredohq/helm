@@ -14,9 +14,11 @@ use helm_editor::{Selection, Selections};
 use helm_text::{TextBuffer, TextError, Version};
 
 use crate::app::{TEXT_GAP, TEXT_LEFT};
+#[cfg(feature = "test-support")]
+use crate::layout::DrawnCursor;
 use crate::layout::{
-    CursorStyle, DrawnCursor, LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, drawn_cursor,
-    drawn_cursors, hit_test, number_digits, selection_pieces, visible_lines, without_line_break,
+    CursorStyle, LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, drawn_cursor, drawn_cursors,
+    hit_test, number_digits, selection_pieces, visible_lines, without_line_break,
 };
 use crate::theme::Theme;
 

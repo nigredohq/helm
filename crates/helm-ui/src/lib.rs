@@ -75,7 +75,8 @@
 //!
 //! # Vim and the settings file (T-211)
 //!
-//! [`settings::Settings`] is what [`RunOptions::settings`] says. A worker
+//! [`settings::Settings`] is what the file in [`RunOptions::settings`] says.
+//! `helm` finds the file and brings the function that reads its text. A worker
 //! reads it at launch, each time the window becomes active, and after a save.
 //! Keys do nothing until the first read is done, so none runs in the wrong
 //! keymap. A file that is wrong keeps the last good settings and shows why.
@@ -144,6 +145,8 @@ use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
+use settings::SettingsSource;
+
 pub mod layout;
 pub mod settings;
 pub mod theme;
@@ -186,7 +189,7 @@ pub const WINDOW_TITLE: &str = "Helm";
 pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024.0, 768.0);
 
 /// What [`run`] does. Only std and Helm types.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct RunOptions {
     /// The file to open. A path that doesn't exist opens an empty buffer, and
     /// the first save creates the file. `None` opens an empty buffer with no
@@ -196,8 +199,8 @@ pub struct RunOptions {
     /// startup measurement times this. See the crate docs for the exact
     /// moment.
     pub exit_after_first_frame: bool,
-    /// The settings file, which may not exist. `None` means the defaults.
-    pub settings: Option<PathBuf>,
+    /// The settings file. `None` means the defaults.
+    pub settings: Option<SettingsSource>,
 }
 
 /// Why [`run`] could not run the app.

@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use helm_ui::RunOptions;
 use helm_ui::layout::CursorStyle;
+use helm_ui::settings::{Settings, SettingsSource};
 use helm_ui::test_support::{
     RootView, cursor_style, key_state, mode_text, open_window, status, text, typed,
 };
@@ -18,6 +19,18 @@ use tempfile::TempDir;
 
 const VIM: &str = "vim_mode = true\n";
 const VSCODE: &str = "vim_mode = false\n";
+
+/// The settings file at `path`. `helm`'s own tests cover how it reads TOML.
+fn source(path: PathBuf) -> SettingsSource {
+    SettingsSource {
+        path,
+        parse: |text| match text.trim() {
+            "vim_mode = true" => Ok(Settings { vim_mode: true }),
+            "vim_mode = false" => Ok(Settings { vim_mode: false }),
+            _ => Err("a wrong value".to_owned()),
+        },
+    }
+}
 
 struct Fixture<'a> {
     _dir: TempDir,
@@ -40,7 +53,7 @@ fn open<'a>(
     }
     let options = RunOptions {
         path: file(&dir),
-        settings: Some(path.clone()),
+        settings: Some(source(path.clone())),
         ..RunOptions::default()
     };
     let window = cx.update(|cx| open_window(cx, options));
@@ -120,7 +133,7 @@ fn keys_wait_for_the_first_read(cx: &mut TestAppContext) {
     let path = dir.path().join("settings.toml");
     fs::write(&path, VIM).expect("write");
     let options = RunOptions {
-        settings: Some(path),
+        settings: Some(source(path)),
         ..RunOptions::default()
     };
     let window = cx.update(|cx| open_window(cx, options));

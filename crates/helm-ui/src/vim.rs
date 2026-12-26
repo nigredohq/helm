@@ -1,8 +1,6 @@
 //! Vim in the window (T-211): the settings file that turns it on, the switch
 //! between keymaps, and what the status row shows.
 
-use std::path::PathBuf;
-
 use gpui::{
     AppContext, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
     Styled, Task, Window, div, prelude::FluentBuilder, px, rgb,
@@ -14,7 +12,7 @@ use crate::app::{GAP, RootView, STATUS_ROW_HEIGHT, UI_FONT, UI_TEXT_SIZE};
 use crate::editor_view::{CURSOR_WIDTH, FONT_FAMILY, FONT_SIZE};
 use crate::input;
 use crate::layout::CursorStyle;
-use crate::settings::Settings;
+use crate::settings::{Settings, SettingsSource};
 
 /// Between the parts of the status row.
 const STATUS_GAP: f32 = 16.0;
@@ -22,7 +20,7 @@ const STATUS_GAP: f32 = 16.0;
 /// The settings file, and how reading it goes.
 #[derive(Default)]
 pub(crate) struct SettingsFile {
-    path: Option<PathBuf>,
+    source: Option<SettingsSource>,
     /// The read that is running. A new one takes its place.
     reading: Option<Task<()>>,
     /// Whether a read has ended.
@@ -32,9 +30,9 @@ pub(crate) struct SettingsFile {
 }
 
 impl SettingsFile {
-    pub(crate) fn new(path: Option<PathBuf>) -> Self {
+    pub(crate) fn new(source: Option<SettingsSource>) -> Self {
         Self {
-            path,
+            source,
             ..Self::default()
         }
     }
@@ -44,12 +42,12 @@ impl RootView {
     /// Reads the settings file on a worker and applies it. One that is wrong
     /// changes nothing but the status row.
     pub(crate) fn read_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.settings.path.clone() else {
+        let Some(source) = self.settings.source.clone() else {
             return;
         };
         let read = cx.background_spawn(async move {
-            match file::load(&path) {
-                Ok(file) => Settings::parse(&file.text),
+            match file::load(&source.path) {
+                Ok(file) => (source.parse)(&file.text),
                 Err(FileError::NotFound) => Ok(Settings::default()),
                 Err(error) => Err(error.to_string()),
             }
@@ -77,7 +75,7 @@ impl RootView {
     /// Whether a key could still run in the wrong keymap, or edit a buffer
     /// that is about to go.
     pub(crate) fn blocks_keys(&self) -> bool {
-        self.files.blocks_keys() || (self.settings.path.is_some() && !self.settings.read)
+        self.files.blocks_keys() || (self.settings.source.is_some() && !self.settings.read)
     }
 
     /// Whether the keymap is Vim's.
