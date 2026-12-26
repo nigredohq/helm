@@ -18,12 +18,13 @@ env:
   CARGO_TERM_COLOR: always
   # A PR whose changed files match none of these skips the Rust steps of
   # `test` and the benchmarks. Its jobs still run and pass, so the required
-  # checks report. A push to main always runs everything.
+  # checks report. A push to main skips the same way.
   CODE_PATHS: '^(crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|\.github/workflows/ci\.yml$)'
 
 jobs:
-  # Decides whether `test` has Rust steps to run, before `test` asks for a
-  # macOS runner.
+  # Decides whether `test` and `bench-record` have anything to run, before
+  # `test` asks for a macOS runner. A pull request is compared with its base,
+  # and a push to main with the commit main was on before it.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -35,15 +36,16 @@ jobs:
       - name: Check for code changes
         id: diff
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           code=true
-          if [ -n "$BASE_SHA" ]; then
+          # `before` is all zeros when a push creates the branch.
+          if [ -n "${BASE_SHA//0/}" ]; then
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
             changed=$(git diff --name-only "$BASE_SHA" HEAD)
             if ! grep -qE "$CODE_PATHS" <<< "$changed"; then
               code=false
-              echo "::notice::This PR changes no Rust, Cargo or CI file, so the Rust steps are skipped."
+              echo "::notice::This change touches no Rust, Cargo or CI file, so the Rust steps are skipped."
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -487,7 +489,8 @@ jobs:
   # Keeps a record of benchmark times on main, one artifact per commit.
   bench-record:
     name: bench-record
-    if: github.event_name == 'push'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
       BENCH_FLAGS: --warm-up-time 3 --measurement-time 10
