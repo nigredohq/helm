@@ -43,8 +43,8 @@ const CARD_RADIUS: f32 = 8.0;
 const CARD_BORDER: f32 = 1.0;
 /// Inside the card's border, above and below the text.
 pub(crate) const TEXT_GAP: f32 = 10.0;
-/// Inside the card's border, left of the text.
-const TEXT_LEFT: f32 = 16.0;
+/// Inside the card's border, left of the line numbers.
+pub(crate) const TEXT_LEFT: f32 = 16.0;
 /// Room for the title row, the card's frame and one line of text.
 const MIN_WINDOW_HEIGHT: f32 =
     TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
@@ -350,6 +350,7 @@ impl Render for RootView {
         let content = match self.files.open_error.clone() {
             Some(error) => div()
                 .debug_selector(|| "launch-error".into())
+                .ml(px(TEXT_LEFT))
                 .font_family(UI_FONT)
                 .text_size(px(UI_TEXT_SIZE))
                 .text_color(rgb(self.theme.removed))
@@ -411,7 +412,6 @@ impl Render for RootView {
                     .mx(px(GAP))
                     .when(status.is_none(), |card| card.mb(px(GAP)))
                     .py(px(TEXT_GAP))
-                    .pl(px(TEXT_LEFT))
                     .border_1()
                     .border_color(rgb(self.theme.line))
                     .rounded(px(CARD_RADIUS))

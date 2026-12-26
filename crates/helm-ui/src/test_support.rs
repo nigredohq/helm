@@ -108,6 +108,17 @@ pub fn take_shaped_lines(view: &RootView, cx: &mut gpui::App) -> Vec<usize> {
     view.view.update(cx, |view, _| view.take_shaped_lines())
 }
 
+/// The line numbers last drawn, from top to bottom, and whether each line is
+/// highlighted.
+pub fn line_numbers(view: &RootView, cx: &gpui::App) -> Vec<(usize, bool)> {
+    view.view.read(cx).line_numbers()
+}
+
+/// Where the code starts, in points from the card's inner left edge.
+pub fn code_left(view: &RootView, cx: &gpui::App) -> f32 {
+    view.view.read(cx).code_left()
+}
+
 /// The key state of the window's editor.
 pub fn key_state(view: &RootView) -> &KeyState {
     &view.keys

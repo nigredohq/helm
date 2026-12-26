@@ -10,6 +10,7 @@ fn the_themes_have_the_canvas_colors() {
         line: 0xc9d7de,
         ink: 0x16242c,
         muted: 0x526773,
+        faint: 0x7d919c,
         removed: 0xb3372b,
         selection: 0xc9e0ec,
     };
@@ -19,6 +20,7 @@ fn the_themes_have_the_canvas_colors() {
         line: 0x363c40,
         ink: 0xd9dddf,
         muted: 0x98a1a6,
+        faint: 0x6c757a,
         removed: 0xe58377,
         selection: 0x2c3f4b,
     };
