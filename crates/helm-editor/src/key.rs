@@ -338,8 +338,9 @@ impl fmt::Display for KeySequence {
 /// [`Dispatcher::resolve`](crate::Dispatcher::resolve)). They differ for
 /// Option on macOS: Option+A is the keystroke `alt-a` and types `"å"`.
 ///
-/// Text composed by an input method (ED-8) doesn't come through here;
-/// `helm-ui` runs the insert command with it directly.
+/// Text composed by an input method (ED-8) comes through here too:
+/// `helm-ui` puts it, whole, in [`KeyEvent::with_text`] on a keystroke that
+/// has no binding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct KeyEvent {
     /// The key and its modifiers.

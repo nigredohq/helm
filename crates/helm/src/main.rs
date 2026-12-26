@@ -1,5 +1,7 @@
 //! The Helm binary: startup, settings file and wiring the crates together.
 
+mod settings;
+
 use std::{env, process::ExitCode};
 
 #[cfg(feature = "perf-probe")]
@@ -19,7 +21,10 @@ fn main() -> ExitCode {
     {
         return exit_code(perf_probe::run(script, path.into()));
     }
-    let mut options = RunOptions::default();
+    let mut options = RunOptions {
+        settings: settings::source(),
+        ..RunOptions::default()
+    };
     for arg in args {
         if arg == "--exit-after-first-frame" {
             options.exit_after_first_frame = true;

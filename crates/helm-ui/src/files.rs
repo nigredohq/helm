@@ -65,7 +65,7 @@ impl Files {
 }
 
 impl RootView {
-    fn version(&self) -> Version {
+    pub(crate) fn version(&self) -> Version {
         self.set
             .version(self.editor.buffer())
             .expect("the editor's buffer is in the set")
@@ -118,11 +118,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         for request in requests {
-            // T-209 does the clipboard. Holding Cmd+S down needs one more
-            // save, not one per repeat.
-            if !matches!(request, Request::SetClipboard { .. })
-                && self.files.queue.back() != Some(&request)
-            {
+            if let Request::SetClipboard { text } = request {
+                // It has nothing to wait for, and can't fail.
+                self.set_clipboard(text, cx);
+            } else if self.files.queue.back() != Some(&request) {
+                // Holding Cmd+S down needs one more save, not one per repeat.
                 self.files.queue.push_back(request);
             }
         }
@@ -136,7 +136,7 @@ impl RootView {
                 return;
             };
             match request {
-                Request::Save { path, .. } => self.save(path, window, cx),
+                Request::Save { path, force } => self.save(path, force, window, cx),
                 Request::Close { force: false } | Request::Open { force: false, .. }
                     if self.modified() =>
                 {
@@ -167,6 +167,7 @@ impl RootView {
         if self.files.prompt.is_some() {
             return false;
         }
+        self.cancel_marked(cx);
         let saving = matches!(self.files.running, Some(Work::Save));
         if !saving && self.files.queue.is_empty() && !self.modified() {
             return true;
@@ -236,15 +237,18 @@ impl RootView {
         let old_editor = std::mem::replace(&mut self.editor, Editor::new(id, format));
         let old_set = std::mem::replace(&mut self.set, set);
         self.keys.cancel();
+        self.typed.clear();
+        self.drag = None;
         let snapshot = self.set.snapshot(id).expect("just added");
         let version = snapshot.version();
         let selections = self.editor.selections().clone();
-        let theme = self.theme;
+        let (theme, cursor_style) = (self.theme, self.cursor_style());
         let old_view = std::mem::replace(
             &mut self.view,
             cx.new(|cx| {
                 let mut view = EditorView::new(snapshot.clone(), version, selections.clone());
                 view.set_theme(theme, cx);
+                view.set_cursor_style(cursor_style, cx);
                 view
             }),
         );
@@ -261,8 +265,15 @@ impl RootView {
         self.files.open_error = None;
     }
 
-    /// Starts saving the buffer to `path`, or to its own file when `None`.
-    fn save(&mut self, path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Starts saving the buffer to `path`, or to its own file when `None`. It
+    /// replaces another file only with `force`.
+    fn save(
+        &mut self,
+        path: Option<PathBuf>,
+        force: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.files.status = None;
         cx.notify();
         let Some(path) = path.or_else(|| self.files.path.clone()) else {
@@ -276,11 +287,15 @@ impl RootView {
         let format = self.editor.format();
         self.files.running = Some(Work::Save);
         let save = cx.background_executor().spawn({
-            let path = path.clone();
+            let (path, own) = (path.clone(), self.files.path.clone());
             async move {
                 #[cfg(feature = "test-support")]
                 crate::test_support::record("save");
-                file::save(&path, &snapshot.to_string(), format)
+                if !force && is_another_file(&path, own.as_deref()) {
+                    return Err("the file exists. Add ! to replace it".to_owned());
+                }
+                let saved = file::save(&path, &snapshot.to_string(), format);
+                saved.map_err(|error| error.to_string())
             }
         });
         cx.spawn_in(window, async move |root, cx| {
@@ -292,6 +307,8 @@ impl RootView {
                         root.files.path = Some(path);
                         root.files.saved = version;
                         root.files.open_error = None;
+                        // It may have been the settings file.
+                        root.read_settings(window, cx);
                     }
                     Err(error) => {
                         let error = format!("Couldn't save {}: {error}", file_name(&path));
@@ -330,6 +347,12 @@ impl RootView {
         }
         self.run_queue(window, cx);
     }
+}
+
+/// Whether a file is at `path` and it isn't `own`.
+fn is_another_file(path: &Path, own: Option<&Path>) -> bool {
+    let own = own.and_then(|own| own.canonicalize().ok());
+    path.canonicalize().is_ok_and(|path| Some(path) != own)
 }
 
 /// `path`'s last part, or all of it if it has none, as `/` doesn't.

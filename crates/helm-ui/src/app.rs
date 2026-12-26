@@ -3,21 +3,28 @@
 use std::time::Instant;
 
 use gpui::{
-    App, AppContext, Application, Bounds, Context, Entity, FocusHandle, FontWeight,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled, TitlebarOptions,
-    Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, div, point,
+    App, AppContext, Application, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Render, SharedString, Styled, TitlebarOptions, Window,
+    WindowAppearance, WindowBounds, WindowHandle, WindowOptions, canvas, div, point,
     prelude::FluentBuilder, px, rgb, size,
 };
-use helm_editor::{Dispatcher, Editor, KeyState, Motion, Resolution, Session};
+use helm_editor::{
+    Dispatcher, Editor, Key, KeyEvent, KeyState, Keystroke, Modifiers, Motion, Resolution, Session,
+    editor_commands,
+};
 use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
+use crate::clipboard::Clipboard;
 use crate::editor_view::EditorView;
 use crate::files::Files;
 use crate::input::{self, PageCommand, key_event};
 use crate::layout::LINE_HEIGHT;
+use crate::mouse::Drag;
 use crate::save_prompt::{Answer, save_prompt};
 use crate::theme::Theme;
+use crate::vim::SettingsFile;
 use crate::{DEFAULT_WINDOW_SIZE, RunOptions, WINDOW_TITLE};
 
 // The window's layout, in points.
@@ -32,14 +39,14 @@ pub(crate) const UI_TEXT_SIZE: f32 = 12.0;
 /// GPUI's name for the macOS system font.
 pub(crate) const UI_FONT: &str = ".SystemUIFont";
 /// The row under the card, there only while it has something to say.
-const STATUS_ROW_HEIGHT: f32 = 36.0;
+pub(crate) const STATUS_ROW_HEIGHT: f32 = 36.0;
 const CARD_RADIUS: f32 = 8.0;
 /// What `border_1` draws.
 const CARD_BORDER: f32 = 1.0;
 /// Inside the card's border, above and below the text.
-const TEXT_GAP: f32 = 10.0;
-/// Inside the card's border, left of the text.
-const TEXT_LEFT: f32 = 16.0;
+pub(crate) const TEXT_GAP: f32 = 10.0;
+/// Inside the card's border, left of the line numbers.
+pub(crate) const TEXT_LEFT: f32 = 16.0;
 /// Room for the title row, the card's frame and one line of text.
 const MIN_WINDOW_HEIGHT: f32 =
     TITLE_ROW_HEIGHT + GAP + 2.0 * (CARD_BORDER + TEXT_GAP) + LINE_HEIGHT;
@@ -88,16 +95,24 @@ pub(crate) fn open_window(cx: &mut App, text: &str, options: RunOptions) -> Wind
 pub struct RootView {
     /// One per app, as is `session`. The app has one window.
     pub(crate) dispatcher: Dispatcher,
-    session: Session,
+    pub(crate) session: Session,
+    pub(crate) clipboard: Clipboard,
     pub(crate) set: BufferSet,
     pub(crate) editor: Editor,
     pub(crate) keys: KeyState,
     pub(crate) view: Entity<EditorView<Snapshot>>,
     pub(crate) theme: Theme,
     pub(crate) files: Files,
+    pub(crate) settings: SettingsFile,
+    /// The keys typed so far of a Vim command that needs more, as typed.
+    pub(crate) typed: String,
+    /// Why the last Vim command line did nothing. The next key clears it.
+    pub(crate) ex_error: Option<SharedString>,
+    /// The selection being made with the mouse.
+    pub(crate) drag: Option<Drag>,
     focus: FocusHandle,
     /// The origin of the times the editor gets.
-    started: Instant,
+    pub(crate) started: Instant,
     exit_after_first_frame: bool,
     #[cfg(feature = "test-support")]
     pub(crate) frames: usize,
@@ -120,9 +135,13 @@ impl RootView {
 
         let focus = cx.focus_handle();
         window.focus(&focus);
-        cx.observe_window_activation(window, |root, window, _| {
-            if !window.is_window_active() {
-                root.keys.cancel();
+        cx.observe_window_activation(window, |root, window, cx| {
+            if window.is_window_active() {
+                root.refresh_clipboard(cx);
+                root.read_settings(window, cx);
+            } else {
+                root.cancel_keys(cx);
+                root.cancel_marked(cx);
             }
         })
         .detach();
@@ -141,6 +160,7 @@ impl RootView {
             keys: dispatcher.key_state(),
             dispatcher,
             session: Session::new(),
+            clipboard: Clipboard::default(),
             set,
             editor,
             view: cx.new(|cx| {
@@ -150,12 +170,17 @@ impl RootView {
             }),
             theme,
             files: Files::new(version),
+            settings: SettingsFile::new(options.settings),
+            typed: String::new(),
+            ex_error: None,
+            drag: None,
             focus,
             started: cx.background_executor().now(),
             exit_after_first_frame: options.exit_after_first_frame,
             #[cfg(feature = "test-support")]
             frames: 0,
         };
+        root.read_settings(window, cx);
         if options.path.is_some() {
             root.load(options.path, true, window, cx);
         }
@@ -172,45 +197,73 @@ impl RootView {
         }
     }
 
-    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, down: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.files.prompt.is_some() {
-            match event.keystroke.key.as_str() {
+            match down.keystroke.key.as_str() {
                 // A Return held since before the prompt opened answers nothing.
-                "enter" if !event.is_held => self.answer(Answer::Save, window, cx),
+                "enter" if !down.is_held => self.answer(Answer::Save, window, cx),
                 "escape" => self.answer(Answer::Cancel, window, cx),
                 _ => {}
             }
             cx.stop_propagation();
             return;
         }
-        if self.files.blocks_keys() {
+        if self.blocks_keys() {
             cx.stop_propagation();
             return;
         }
-        let Some(event) = key_event(&event.keystroke, window.capslock().on) else {
+        if self.view.read(cx).marked().is_some() {
+            // The input method has had the key already, and passed it on.
+            if down.keystroke.key == "escape" {
+                self.cancel_marked(cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
+        self.refresh_clipboard(cx);
+        let Some(event) = key_event(&down.keystroke, window.capslock().on) else {
             return;
         };
-        // GPUI's event has no time of its own. The executor's clock is the
-        // system's, and tests can move it.
-        let now = cx.background_executor().now();
-        self.editor.set_time(now.duration_since(self.started));
-        let dispatched = self.dispatcher.dispatch_in(
-            &mut self.keys,
-            &event,
-            &[],
-            &mut self.editor,
-            &mut self.set,
-            &mut self.session,
-        );
-        match dispatched {
-            // The platform may have a use for it.
-            Ok((Resolution::Unbound, _)) => return,
+        // A key that only types goes on to macOS, whose input method may
+        // compose with it. The text comes back to `replace_text_in_range`.
+        // `resolve` changes the state, so this asks with a copy.
+        let resolution = self.dispatcher.resolve(&mut self.keys.clone(), &event, &[]);
+        if matches!(resolution, Resolution::Run(run) if run.command.as_str() == editor_commands::INSERT)
+        {
+            return;
+        }
+        // GPUI gives a key that goes on from here to the text input too. It
+        // has text for an unbound Tab, which types nothing in Helm.
+        let command_key = event.text.is_none() && down.keystroke.key_char.is_some();
+        if self.dispatch(&event, window, cx) || command_key {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Runs what `event` is bound to, or types its text. Returns whether it
+    /// did either. If not, the platform may have a use for the key.
+    pub(crate) fn dispatch(
+        &mut self,
+        event: &KeyEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.ready_for(event, cx) {
+            return true;
+        }
+        match self.run_key(event, cx) {
+            Ok((Resolution::Unbound, _)) => return false,
             Ok((resolution, requests)) => {
                 self.carry_out(requests, window, cx);
-                if let Resolution::Run(invocation) = resolution
-                    && let Some(command) = input::page_command(invocation.command.as_str())
-                {
-                    self.page(command, cx);
+                if let Resolution::Run(invocation) = resolution {
+                    let id = invocation.command.as_str();
+                    if let Some(command) = input::page_command(id) {
+                        self.page(command, cx);
+                    } else if id == input::EMOJI_PICKER {
+                        window.show_character_palette();
+                    } else if id == input::PASTE || id == input::PASTE_LINES {
+                        self.paste(id == input::PASTE_LINES, window, cx);
+                    }
                 }
             }
             Err(error) => {
@@ -219,26 +272,40 @@ impl RootView {
                 }
             }
         }
-        // GPUI gives a key that goes on from here to the text input too.
-        cx.stop_propagation();
         // The first edit takes the place of the error.
         if self.files.open_error.is_some() && self.modified() {
             self.files.open_error = None;
             cx.notify();
         }
         self.show_changes(cx);
+        true
     }
 
     /// Moves every cursor by one viewport of lines, and the view with them.
     fn page(&mut self, command: &PageCommand, cx: &mut Context<Self>) {
         let lines = self.view.read(cx).page();
-        for _ in 0..lines {
-            let moved = if command.select {
-                self.editor.extend_selections(&self.set, command.motion)
+        if self.is_visual() {
+            // Vim's own motion, which keeps the character at the anchor
+            // selected when the head goes past it.
+            let motion = if command.motion == Motion::Up {
+                "k"
             } else {
-                self.editor.move_cursors(&self.set, command.motion)
+                "j"
             };
-            moved.expect("the editor's buffer is in the set");
+            for key in format!("{lines}{motion}").chars() {
+                let key = Keystroke::new(Key::Char(key), Modifiers::NONE);
+                self.run_key(&KeyEvent::new(key), cx)
+                    .expect("a motion can't fail");
+            }
+        } else {
+            for _ in 0..lines {
+                let moved = if command.select {
+                    self.editor.extend_selections(&self.set, command.motion)
+                } else {
+                    self.editor.move_cursors(&self.set, command.motion)
+                };
+                moved.expect("the editor's buffer is in the set");
+            }
         }
         let down = lines as f32 * LINE_HEIGHT;
         let delta = if command.motion == Motion::Up {
@@ -252,19 +319,28 @@ impl RootView {
     /// If the text or the selections differ from what the view has, redraws
     /// and scrolls the primary cursor into view.
     pub(crate) fn show_changes(&self, cx: &mut Context<Self>) {
+        if self.show_selections(cx) {
+            self.view.update(cx, |view, cx| view.show_cursor(cx));
+        }
+    }
+
+    /// If the text or the selections differ from what the view has, redraws.
+    /// Returns whether they did.
+    pub(crate) fn show_selections(&self, cx: &mut Context<Self>) -> bool {
         let snapshot = self
             .set
             .snapshot(self.editor.buffer())
             .expect("the editor's buffer is in the set");
         let version = snapshot.version();
         let selections = self.editor.selections();
-        if !self.view.read(cx).shows(version, selections) {
-            let selections = selections.clone();
-            self.view.update(cx, |view, cx| {
-                view.set_buffer(snapshot, version, selections, cx);
-                view.show_cursor(cx);
-            });
+        if self.view.read(cx).shows(version, selections) {
+            return false;
         }
+        let selections = selections.clone();
+        self.view.update(cx, |view, cx| {
+            view.set_buffer(snapshot, version, selections, cx);
+        });
+        true
     }
 }
 
@@ -287,10 +363,12 @@ impl Render for RootView {
             window.on_next_frame(|window, _| window.on_next_frame(|_, cx| cx.quit()));
         }
         let view = self.view.clone();
-        let status = self.files.status.clone();
+        let status = self.status_row();
+        let (root, focus) = (cx.entity(), self.focus.clone());
         let content = match self.files.open_error.clone() {
             Some(error) => div()
                 .debug_selector(|| "launch-error".into())
+                .ml(px(TEXT_LEFT))
                 .font_family(UI_FONT)
                 .text_size(px(UI_TEXT_SIZE))
                 .text_color(rgb(self.theme.removed))
@@ -305,6 +383,31 @@ impl Render for RootView {
             .bg(rgb(self.theme.ground))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
+            // It draws nothing. GPUI takes the input handler while painting.
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, cx| {
+                        // A drag goes on outside the card, and the window.
+                        let moved = root.clone();
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                            if phase.bubble() {
+                                moved.update(cx, |root, cx| root.mouse_move(event, window, cx));
+                            }
+                        });
+                        let up = root.clone();
+                        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                            // GPUI gives a left button released with Ctrl held
+                            // as the right one.
+                            if phase.bubble() {
+                                up.update(cx, |root, _| root.drag = None);
+                            }
+                        });
+                        window.handle_input(&focus, ElementInputHandler::new(bounds, root), cx);
+                    },
+                )
+                .absolute(),
+            )
             .child(
                 div()
                     .debug_selector(|| "title-row".into())
@@ -327,7 +430,6 @@ impl Render for RootView {
                     .mx(px(GAP))
                     .when(status.is_none(), |card| card.mb(px(GAP)))
                     .py(px(TEXT_GAP))
-                    .pl(px(TEXT_LEFT))
                     .border_1()
                     .border_color(rgb(self.theme.line))
                     .rounded(px(CARD_RADIUS))
@@ -336,23 +438,10 @@ impl Render for RootView {
                     .on_scroll_wheel(move |event, _, cx| {
                         view.update(cx, |view, cx| view.scroll_wheel(event, cx));
                     })
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .child(content),
             )
-            .when_some(status, |root, status| {
-                root.child(
-                    div()
-                        .debug_selector(|| "status-row".into())
-                        .flex_none()
-                        .h(px(STATUS_ROW_HEIGHT))
-                        .flex()
-                        .items_center()
-                        .px(px(GAP))
-                        .font_family(UI_FONT)
-                        .text_size(px(UI_TEXT_SIZE))
-                        .text_color(rgb(self.theme.removed))
-                        .child(div().truncate().child(status)),
-                )
-            })
+            .when_some(status, ParentElement::child)
             .when_some(self.question(), |root, question| {
                 root.child(save_prompt(question, self.theme, cx))
             })

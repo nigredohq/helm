@@ -158,12 +158,12 @@ T-201 finds out whether GPUI's test support runs on CI. T-204 to T-211 rest nine
 | T-205 | Keyboard input through the `Dispatcher`, VS Code keymap first | helm-ui | ED-4, NF-1 | T-204 |
 | T-206 | Scrolling, keeping the cursor in view, Page Up and Page Down | helm-ui, helm-bench | NF-2 | T-205 |
 | T-214 | Window look: light and dark colors that follow macOS, and the framed editor card | helm-ui | ST-2, ST-4 | T-206 |
-| T-215 | Line numbers and the current line's highlight (no spec yet) | helm-ui | none | T-214 |
+| T-215 | [Line numbers and the current line's highlight](../tasks/215-line-numbers.md) | helm-ui | none | T-209 |
 | T-207 | Open, edit and save one file, and a debug-build assertion on blocking calls from the UI thread (was T-212) | helm, helm-ui, helm-project | ED-7, NF-8, NF-9 | T-202, T-214 |
 | T-208 | macOS text input: IME composition, dead keys and the emoji picker | helm-ui | ED-8 | T-207 |
 | T-209 | Cut, copy and paste with the macOS clipboard, and the mouse (was T-210) | helm-ui | ED-1, ED-3 | T-208 |
 | T-211 | Vim in the window | helm, helm-ui | ED-5, ED-6 | T-207 |
-| T-213 | Measure startup and memory (was T-203), keypress and frame time in macOS CI, and the Phase 2 gate run | helm, helm-ui, helm-bench, .github | NF-1, NF-2, NF-3, NF-4 | T-208, T-209, T-211 |
+| T-213 | Measure startup and memory (was T-203), keypress and frame time in macOS CI, and the Phase 2 gate run | helm, helm-ui, helm-bench, .github | NF-1, NF-2, NF-3, NF-4 | T-208, T-209, T-211, T-215 |
 
 T-201 (`helm-ui` and `helm`) and T-202 (`helm-project` and `helm-bench`) touch different crates, so they can run in parallel. That is step 5 above.
 
@@ -171,7 +171,7 @@ Khakha cut the list from 13 tasks to 10 on 17 December 2026 ([ADR 0026](adr/0026
 
 T-204's layout types and T-206's scroll state are `pub` and contain no GPUI type. `helm-ui`'s tests and `helm-bench` call them, so they are part of `helm-ui`'s public interface. T-206 adds `crates/helm-bench/benches/ui_scroll.rs`, so T-206 touches `helm-bench` as well as `helm-ui`. T-204 also touches `helm-bench`. It is after T-202 because its benchmarks use T-202's fixture.
 
-T-211 is after T-207, because it draws the one-line status area from T-207. T-211 does not move ahead of T-206 to T-209. The tasks that share `helm-ui` or `helm-project` run one at a time. T-213 waits for T-208, T-209 and T-211. IME and input are in Phase 2's scope, so the gate run waits for them too. Until T-213 lands, startup and memory are measured locally with `bench/compare/`.
+T-211 is after T-207, because it draws the one-line status area from T-207. T-211 does not move ahead of T-206 to T-209. The tasks that share `helm-ui` or `helm-project` run one at a time. T-213 waits for T-208, T-209, T-211 and T-215 ([ADR 0047](adr/0047-the-phase-2-gate-waits-for-line-numbers.md)). IME and input are in Phase 2's scope, so the gate run waits for them too. Until T-213 lands, startup and memory are measured locally with `bench/compare/`.
 
 ## Risks
 

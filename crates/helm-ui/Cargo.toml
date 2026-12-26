@@ -35,6 +35,9 @@ unicode-width = "=0.2.3"
 # build needs no `xcrun metal`. T-201 decides whether to keep it.
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
+# T-209: `NSPasteboard`'s change count, which gpui doesn't give, as a safe
+# call. gpui already builds this version.
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 helm-ui = { path = ".", features = ["test-support", "perf-probe"] }

@@ -3,7 +3,7 @@
 /// The colors one appearance draws with, as `0xRRGGBB`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Theme {
-    /// The window's background.
+    /// The window's background, and the background of a line with a cursor.
     pub ground: u32,
     /// The editor card's background.
     pub surface: u32,
@@ -13,6 +13,8 @@ pub struct Theme {
     pub ink: u32,
     /// Secondary text.
     pub muted: u32,
+    /// Line numbers.
+    pub faint: u32,
     /// Errors and actions that lose work.
     pub removed: u32,
     pub selection: u32,
@@ -32,6 +34,7 @@ impl Theme {
         line: 0xc9d7de,
         ink: 0x16242c,
         muted: 0x526773,
+        faint: 0x7d919c,
         removed: 0xb3372b,
         selection: 0xc9e0ec,
     };
@@ -42,6 +45,7 @@ impl Theme {
         line: 0x363c40,
         ink: 0xd9dddf,
         muted: 0x98a1a6,
+        faint: 0x6c757a,
         removed: 0xe58377,
         selection: 0x2c3f4b,
     };

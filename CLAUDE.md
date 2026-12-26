@@ -30,12 +30,12 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo deny --all-features --locked check
-cargo bench -p helm-bench --locked
+cargo test -p helm-bench -p helm-project --benches --locked
 ```
 
 A task is done only when all of them pass. If one fails, say which, show its output, and don't call the task done.
 
-A local `cargo bench` run shows only that the benchmarks build and run. Label every number from it as local. CI's `bench` job is the speed gate, and AGENTS.md says how to report its numbers.
+The last command runs each benchmark once without timing it, which shows only that the benchmarks build and run. Label every number from a timed local run as local. CI's `bench` job is the speed gate, and AGENTS.md says how to report its numbers.
 
 ## Decision records
 

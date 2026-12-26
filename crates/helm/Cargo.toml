@@ -16,6 +16,9 @@ perf-probe = ["helm-ui/perf-probe"]
 
 [dependencies]
 helm-ui = { path = "../helm-ui" }
+# T-211: the settings file (ST-1). helm-bench already builds this version.
+# Here and not in helm-ui, whose dependencies helm-bench shares.
+toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 
 [dev-dependencies]
 # T-207: temporary directories for the open tests. Already in Cargo.lock.
