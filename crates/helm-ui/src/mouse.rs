@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Task, Window};
-use helm_editor::{Selection, Selections};
+use helm_editor::{Key, KeyEvent, Keystroke, Modifiers, Selection, Selections};
 use helm_text::{TextBuffer, Version};
 
 use crate::app::RootView;
@@ -55,10 +55,15 @@ impl RootView {
         if !self.takes_text() || self.files.open_error.is_some() {
             return;
         }
-        self.keys.cancel();
+        self.cancel_keys(cx);
         // Before the marked text goes, which may scroll.
         let byte = self.view.read(cx).hit(event.position, window);
         self.cancel_marked(cx);
+        if !event.modifiers.shift && self.is_visual() {
+            // As in Vim, a click ends visual mode.
+            let escape = Keystroke::new(Key::Escape, Modifiers::NONE);
+            let _ = self.run_key(&KeyEvent::new(escape), cx);
+        }
 
         let unit = match event.click_count {
             0 | 1 => Unit::Char,
@@ -69,7 +74,12 @@ impl RootView {
         let mut others = Vec::new();
         let mut anchor = byte..byte;
         if event.modifiers.shift {
-            anchor = old.primary().anchor..old.primary().anchor;
+            let old = old.primary();
+            anchor = if self.is_visual() {
+                self.visual_anchor(&old)
+            } else {
+                old.anchor..old.anchor
+            };
         } else {
             if event.modifiers.alt {
                 others = old.as_slice().to_vec();
@@ -174,6 +184,8 @@ impl RootView {
             return;
         };
         let to = match drag.unit {
+            // A visual selection covers the character the mouse is on.
+            Unit::Char if self.is_visual() => self.char_on(byte, false),
             Unit::Char => byte..byte,
             Unit::Word => self.on_line(byte, dragged_word),
             Unit::Line => self.whole_line(byte),
@@ -203,6 +215,41 @@ impl RootView {
         let text = self.buffer().slice(line.clone()).expect(IN_TEXT);
         let found = find(without_line_break(&text), byte - line.start);
         line.start + found.start..line.start + found.end
+    }
+
+    /// The character a visual selection started on, which stays selected.
+    fn visual_anchor(&self, selection: &Selection) -> Range<usize> {
+        let anchor = selection.anchor;
+        if !selection.is_reversed() {
+            return self.char_on(anchor, true);
+        }
+        let line = self.whole_line(anchor);
+        if line.start == anchor {
+            // The line break before it.
+            let line = self.buffer().byte_to_line(anchor).expect(IN_TEXT) - 1;
+            let text = self.buffer().line(line).expect(IN_TEXT);
+            return anchor - (text.len() - without_line_break(&text).len())..anchor;
+        }
+        let before = self.buffer().slice(line.start..anchor).expect(IN_TEXT);
+        let char = before.chars().next_back();
+        anchor - char.map_or(0, char::len_utf8)..anchor
+    }
+
+    /// The character at `byte`. At the end of a line's text it is the line
+    /// break if `line_break` or if the line is empty, and otherwise nothing.
+    fn char_on(&self, byte: usize, line_break: bool) -> Range<usize> {
+        let line = self.whole_line(byte);
+        let text = self.buffer().slice(line.clone()).expect(IN_TEXT);
+        let column = byte - line.start;
+        let len = without_line_break(&text).len();
+        if column < len {
+            let char = text[column..].chars().next();
+            byte..byte + char.map_or(0, char::len_utf8)
+        } else if line_break || len == 0 {
+            byte..line.end
+        } else {
+            byte..byte
+        }
     }
 
     /// The line `byte` is on, its line break included.

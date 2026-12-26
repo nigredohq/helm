@@ -15,7 +15,7 @@ use crate::RunOptions;
 pub use crate::app::RootView;
 pub use crate::editor_view::EditorView;
 pub use crate::input::key_event;
-use crate::layout::ScrollPosition;
+use crate::layout::{CursorStyle, DrawnCursor, ScrollPosition};
 use crate::theme::Theme;
 
 /// Opens the app's window in `cx`, the same way [`crate::run`] does.
@@ -56,8 +56,41 @@ pub fn clipboard_register(view: &RootView) -> Option<String> {
 
 /// Switches the window to Vim's keymap, in normal mode.
 pub fn use_vim(view: &mut RootView) {
-    view.dispatcher.set_keymap(helm_editor::vim::keymap());
-    view.keys = view.dispatcher.key_state();
+    view.switch_keymap(true);
+}
+
+/// Reads the settings file again, as when the window becomes active.
+pub fn read_settings(
+    view: &mut RootView,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<RootView>,
+) {
+    view.read_settings(window, cx);
+}
+
+/// The shape the window's editor draws its cursors in.
+pub fn cursor_style(view: &RootView, cx: &gpui::App) -> CursorStyle {
+    view.view.read(cx).cursor_style()
+}
+
+/// The cursors last drawn.
+pub fn cursors(view: &RootView, cx: &gpui::App) -> Vec<DrawnCursor> {
+    view.view.read(cx).cursors().to_vec()
+}
+
+/// The selected byte columns last drawn, by line.
+pub fn selected(view: &RootView, cx: &gpui::App) -> Vec<(usize, std::ops::Range<usize>)> {
+    view.view.read(cx).selected().to_vec()
+}
+
+/// The left of the status row in Vim: the command line, or the mode.
+pub fn mode_text(view: &RootView) -> Option<String> {
+    view.mode_text()
+}
+
+/// The right of the status row: the keys typed of a command that needs more.
+pub fn typed(view: &RootView) -> &str {
+    &view.typed
 }
 
 /// How many times GPUI has drawn the root view so far.
@@ -217,9 +250,9 @@ pub fn modified(view: &RootView) -> bool {
     view.modified()
 }
 
-/// The status row's text, if the row is there.
+/// The error in the status row, if there is one.
 pub fn status(view: &RootView) -> Option<&str> {
-    view.files.status.as_ref().map(AsRef::as_ref)
+    view.status_error().map(AsRef::as_ref)
 }
 
 /// Why the file the window was opened with didn't open.

@@ -49,7 +49,7 @@ flowchart TB
 | `helm-text` | 1 | `TextBuffer` trait, `Buffer` over ropey, `BufferSet`, `Transaction`, `Snapshot`, `FileFormat` |
 | `helm-editor` | 1 | `Selections`, `Editor`, `CommandRegistry`, `Keymap`, `Dispatcher`, `Session`, the `vim` and `vscode` keymaps |
 | `helm-bench` | 0 | criterion benchmarks and `bench-compare` |
-| `helm` | 0 | `main.rs`: startup flags, starts `helm-ui` |
+| `helm` | 0 | `main.rs`: startup flags, starts `helm-ui`. `settings.rs`: finds and parses the settings file |
 | `helm-ui` | 2 | Window, views, input, rendering |
 | `helm-syntax` | 3 | tree-sitter |
 | `helm-project` | 4 | File IO, watching, search, git |

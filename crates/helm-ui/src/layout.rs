@@ -17,7 +17,7 @@
 
 use std::ops::Range;
 
-use helm_editor::Selections;
+use helm_editor::{Selection, Selections};
 use helm_text::{TextBuffer, TextError};
 use unicode_width::UnicodeWidthChar;
 
@@ -169,6 +169,140 @@ pub fn byte_column(line: &str, column: usize, tab_width: usize) -> usize {
 pub fn number_digits(len_lines: usize) -> usize {
     let last = len_lines.max(1);
     (last.ilog10() as usize + 1).max(2)
+}
+
+/// How the cursors and the selections are drawn (T-211).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CursorStyle {
+    /// A bar at the head, for VS Code's keys and wherever Vim types.
+    #[default]
+    Bar,
+    /// A block on the head's character, for Vim's normal mode.
+    Block,
+    /// A block on the character at the head's end of the selection. A Vim
+    /// visual selection covers that character.
+    Visual,
+    /// The same block, and each selection as whole lines.
+    VisualLine,
+}
+
+/// Where one cursor is drawn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawnCursor {
+    pub line: usize,
+    /// The byte columns of the character a block is on. Empty for a bar, and
+    /// for a block on an empty line or a line break.
+    pub range: Range<usize>,
+}
+
+/// Where the cursor of `selection` is drawn.
+///
+/// A normal-mode cursor at the end of a line's text, where a click can put
+/// it, is drawn on the last character. Vim's next command moves it there.
+///
+/// Errors as [`TextBuffer::byte_to_line`] does if the head isn't in the text.
+pub fn drawn_cursor(
+    buffer: &impl TextBuffer,
+    selection: &Selection,
+    style: CursorStyle,
+) -> Result<DrawnCursor, TextError> {
+    let head = selection.head;
+    let mut line = buffer.byte_to_line(head)?;
+    let mut start = buffer.line_to_byte(line)?;
+    if style == CursorStyle::Bar {
+        let column = head - start;
+        return Ok(DrawnCursor {
+            line,
+            range: column..column,
+        });
+    }
+    let forward = style != CursorStyle::Block && selection.anchor < head;
+    if forward && head == start {
+        // The last character is the line break before the head.
+        line -= 1;
+        start = buffer.line_to_byte(line)?;
+    }
+    let text = buffer.line(line)?;
+    let text = without_line_break(&text);
+    let column = head - start;
+    let before = if forward {
+        column <= text.len()
+    } else {
+        style == CursorStyle::Block && column >= text.len()
+    };
+    Ok(DrawnCursor {
+        line,
+        range: block_range(text, column, before),
+    })
+}
+
+/// The byte columns of the character a block is on: the one at byte column
+/// `column` of `text`, or the one before it.
+///
+/// Not generic, so that `char_width` stays private to the crate. rustc exports
+/// what a public generic function calls, and on Linux [`display_column`] then
+/// calls it through a pointer, once for each character.
+fn block_range(text: &str, column: usize, before: bool) -> Range<usize> {
+    // A mark, such as an accent, is drawn on the character before it, and what
+    // follows a zero-width joiner is drawn with what comes before it.
+    let joined = |at: usize| {
+        let next = text[at..].chars().next();
+        let zero_width = |char| char_width(char, 0, TAB_WIDTH) == 0;
+        at > 0 && (next.is_some_and(zero_width) || text[..at].ends_with('\u{200d}'))
+    };
+    let previous = |at: usize| {
+        let char = text[..at].chars().next_back();
+        at - char.map_or(0, char::len_utf8)
+    };
+    let next = |at: usize| {
+        let char = text[at..].chars().next();
+        at + char.map_or(0, char::len_utf8)
+    };
+    let mut at = column.min(text.len());
+    if before {
+        at = previous(at);
+    }
+    while at < text.len() && joined(at) {
+        at = previous(at);
+    }
+    let mut end = next(at);
+    while end < text.len() && joined(end) {
+        end = next(end);
+    }
+    at..end
+}
+
+/// The cursors drawn on the lines in `visible`. One elsewhere costs no text
+/// lookup.
+///
+/// Errors as [`drawn_cursor`] does.
+pub fn drawn_cursors(
+    buffer: &impl TextBuffer,
+    selections: &Selections,
+    style: CursorStyle,
+    visible: Range<usize>,
+) -> Result<Vec<DrawnCursor>, TextError> {
+    if visible.is_empty() {
+        // Its start can be past the last line.
+        return Ok(Vec::new());
+    }
+    let start = buffer.line_to_byte(visible.start)?;
+    // The start of the next line can be the head of a cursor on the last one.
+    let end = if visible.end < buffer.len_lines() {
+        buffer.line_to_byte(visible.end)?
+    } else {
+        buffer.len_bytes()
+    };
+    let mut cursors = Vec::new();
+    for selection in selections.as_slice() {
+        if (start..=end).contains(&selection.head) {
+            let cursor = drawn_cursor(buffer, selection, style)?;
+            if visible.contains(&cursor.line) {
+                cursors.push(cursor);
+            }
+        }
+    }
+    Ok(cursors)
 }
 
 /// The pieces of `selections` on the lines in `visible`, by selection and

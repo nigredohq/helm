@@ -9,7 +9,7 @@ Coding agents write Helm's code. The maintainer, Khakha, writes each task's spec
 
 ## Status
 
-Phase 1, the headless text core, is done, and Phase 2 adds the window. On macOS, `cargo run -p helm -- <path>` opens a file you can edit, and Cmd+S saves it. Without a path, the window has an empty buffer. [ROADMAP.md](ROADMAP.md) is the one place that shows where each phase and task stands. Most of what exists today is the editing engine that the window drives, tested without a GPU:
+Phase 1, the headless text core, is done, and Phase 2 adds the window. On macOS, `cargo run -p helm -- <path>` opens a file you can edit, and Cmd+S saves it. Without a path, the window has an empty buffer. For Vim's keys, put `vim_mode = true` in `~/.config/helm/settings.toml`. [ROADMAP.md](ROADMAP.md) is the one place that shows where each phase and task stands. Most of what exists today is the editing engine that the window drives, tested without a GPU:
 
 - `helm-text`: a rope buffer behind Helm's own trait, with byte, char, line and UTF-16 offsets, transactions across several buffers, undo and redo, snapshots for worker threads, and line-ending and BOM preservation.
 - `helm-editor`: selections and multiple cursors, a command registry, a keymap engine with modes, VS Code bindings with VS Code's undo grouping, and Vim's normal, insert and visual modes with motions, operators, counts, text objects, registers, `.` repeat and `:w` `:q` `:e`.
