@@ -81,7 +81,7 @@ flowchart TB
 
 ## How a keypress becomes text
 
-Everything from the key event to the redraw is built and tested. `helm-ui` carries out the `Save`, `Close` and `Open` requests. Input methods, the mouse and the clipboard arrive later in Phase 2 (T-208 and T-209).
+Everything from the key event to the redraw is built and tested. `helm-ui` carries out the `Save`, `Close` and `Open` requests. A key that only types goes to macOS first, so an input method can compose with it, and the text it commits comes back as a `KeyEvent`. The mouse and the clipboard arrive later in Phase 2 (T-209).
 
 ```mermaid
 sequenceDiagram

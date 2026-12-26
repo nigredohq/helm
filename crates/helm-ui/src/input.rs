@@ -48,6 +48,9 @@ const PAGE_COMMANDS: [PageCommand; 4] = [
     },
 ];
 
+/// Opens macOS's emoji picker (T-208).
+pub(crate) const EMOJI_PICKER: &str = "ui.emoji_picker";
+
 /// The page command with id `id`, if it is one.
 pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
     PAGE_COMMANDS.iter().find(|command| command.id == id)
@@ -63,15 +66,19 @@ pub(crate) fn page_command(id: &str) -> Option<&'static PageCommand> {
 pub(crate) fn dispatcher() -> Dispatcher {
     let mut registry = CommandRegistry::with_vim_commands();
     let mut keymap = vscode::keymap();
-    for command in &PAGE_COMMANDS {
+    let commands = PAGE_COMMANDS
+        .iter()
+        .map(|command| (command.id, command.title, command.keys))
+        .chain([(EMOJI_PICKER, "Emoji and symbols", "ctrl-cmd-space")]);
+    for (id, title, keys) in commands {
         registry
             .register(Command {
-                id: command.id.into(),
-                title: command.title,
+                id: id.into(),
+                title,
                 run: |_| Ok(()),
             })
             .expect("a valid id, registered once");
-        let binding = Binding::run(command.keys, command.id).expect("valid keys");
+        let binding = Binding::run(keys, id).expect("valid keys");
         keymap.bind(binding).expect("the binding names no mode");
     }
     registry

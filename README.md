@@ -77,10 +77,10 @@ cargo test --workspace --locked
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo deny --all-features --locked check
-cargo bench -p helm-bench --locked
+cargo test -p helm-bench -p helm-project --benches --locked
 ```
 
-A local `cargo bench` run shows that the benchmarks build and run. Only CI's same-runner comparison gates speed.
+The last command runs each benchmark once, untimed, to show that it works. Only CI's same-runner comparison gates speed.
 
 ## Contributing
 
