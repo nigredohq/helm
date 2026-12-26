@@ -278,6 +278,9 @@ jobs:
         run: |
           echo "CRITERION_HOME=$RUNNER_TEMP/criterion" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP/bench-bins"
+          # An artifact has no empty folders, and one side is empty when the
+          # other has the only executables left to run.
+          mkdir -p head base
           # Artifacts don't keep the executable bit.
           find head base -type f -exec chmod +x {} +
           awk -v n="$SHARDS" -v i="$SHARD" '(NR - 1) % n == i' ids > "$RUNNER_TEMP/mine"
