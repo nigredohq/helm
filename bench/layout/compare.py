@@ -9,6 +9,7 @@ nothing. README.md says when to use it and what to do with the answer.
 """
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -159,6 +160,13 @@ def report(bench, before, only_manifests, after, tools):
         # Helm's own first.
         for name, body in sorted(only, key=lambda f: ("helm" not in f[0], f[0])):
             print(f"    {side}: {name[:100]}, {len(body)} instructions")
+    for name, body in sorted(gone):
+        others = [other for new_name, other in new if new_name == name]
+        if "helm" in name and len(others) == 1:
+            print(f"  {name[:100]}, from base (-) to head (+):")
+            lines = difflib.unified_diff(body, others[0], n=1, lineterm="")
+            for line in list(lines)[2:42]:
+                print(f"    {line}")
 
 
 if __name__ == "__main__":

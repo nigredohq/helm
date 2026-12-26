@@ -17,7 +17,7 @@ A benchmark can get slower because its functions sit at other addresses, with th
    | It prints | Meaning | Do |
    | --- | --- | --- |
    | The executables are the same | The time difference is noise | Rerun the job once |
-   | A function the benchmark runs differs | It may be a real slowdown | Fix it, or give the numbers and the reason in the PR, as [AGENTS.md](../../AGENTS.md) says |
+   | A function the benchmark runs differs, even by one instruction | It may be a real slowdown, and its source may be the same on both sides | Read the difference it prints and find the cause. Fix it, or give the numbers and the reason in the PR, as [AGENTS.md](../../AGENTS.md) says |
    | No function the benchmark runs differs | Only addresses moved | Go to step 3. A rerun builds and times the same executables again, so it won't help |
 
 3. Undo the move. If the script says the `Cargo.toml` and `Cargo.lock` changes alone give head's executable, a new dependency did it. Put the dependency in a crate that `helm-bench` doesn't build, such as `helm`, and pass the result down. If the dependency has to stay where it is, or source changes moved the code, stop and ask Khakha. Give the script's output and the CI numbers.
@@ -28,7 +28,18 @@ Don't raise a budget, edit a benchmark or reorder code until the number passes. 
 
 `helm-bench` builds every crate that its `Cargo.toml` names, and Cargo puts a hash of a crate's dependencies into its symbol names. A new dependency in any of those crates changes the hash for `helm-bench`, and the compiler and linker then order the functions differently. A source change in the crate leaves the hash alone.
 
-Vim mode's PR (#102) hit this on 26 December 2026. It added `toml` to `helm-ui`, and two `encoding` benchmarks came out 21% and 36% slower in CI. The `encoding` executable was byte for byte the one you get from its base plus the `toml` line. Moving the parsing to `helm` took the line out again. That the new addresses cost the time is the likely cause, not a measured one.
+Vim mode's PR (#102) hit this in December 2026. It added `toml` to `helm-ui`, and `encoding/decode_encode_bom_10mb` came out 21% and 36% slower in two CI attempts. The `encoding` executable was byte for byte the one you get from its base plus the `toml` line. Moving the parsing to `helm` took the line out again, and the next CI run gave -0.18%.
+
+## Why a function changes when its source doesn't
+
+rustc can compile a function another way because of who calls it. #102 also made `ui_layout/visible_lines_10k` 22% slower in CI. It added a public generic function that called the crate's private `char_width`. Other crates compile their own copies of a generic function, so rustc has to export what it calls. On Linux, `display_column` then called `char_width` through a pointer, once for each character:
+
+```
+-callq
++callq *
+```
+
+Putting the part that calls `char_width` into a function that isn't generic brought the direct call back.
 
 ## What it needs
 
