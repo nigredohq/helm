@@ -160,6 +160,7 @@ impl RootView {
         if self.files.prompt.is_some() {
             return false;
         }
+        self.cancel_marked(cx);
         let saving = matches!(self.files.running, Some(Work::Save));
         if !saving && self.files.queue.is_empty() && !self.modified() {
             return true;

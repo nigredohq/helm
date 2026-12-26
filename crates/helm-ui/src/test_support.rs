@@ -194,3 +194,9 @@ pub fn question(view: &RootView) -> Option<String> {
 pub fn file_format(view: &RootView) -> FileFormat {
     view.editor.format()
 }
+
+/// The marked text, if an input method is composing.
+pub fn marked(view: &RootView, cx: &gpui::App) -> Option<String> {
+    let marked = view.view.read(cx).marked()?;
+    Some(marked.text.clone())
+}

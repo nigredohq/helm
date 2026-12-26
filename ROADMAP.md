@@ -1,6 +1,6 @@
 # Roadmap
 
-Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file is the one place that says where things stand, as of 23 December 2026, and what comes next. README.md and docs/plan.md link here instead of keeping their own status.
+Helm gets built in eight phases, from a headless text core up to an agent panel. There are no dates. A phase starts only when Khakha rules that the previous phase's gate passed. [docs/plan.md](docs/plan.md#roadmap) is the source of truth for the phases and their gates, and only Khakha changes it. This file is the one place that says where things stand, as of 24 December 2026, and what comes next. README.md and docs/plan.md link here instead of keeping their own status.
 
 ## Phases
 
@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- | --- |
 | 0. Foundations | CI runs tests, clippy and benches, and fails a deliberately bad PR | Done |
 | 1. Headless core | Property tests pass; rope microbenchmark baseline recorded | Done, gate passed 8 December 2026 |
-| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | In progress. T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged |
+| 2. Window and rendering | Keypress, frame-time, startup and memory budgets met on a 10k-line file | In progress. T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged. T-208 is in review |
 | 3. Syntax | Re-parsing a 10 MB file never stalls typing | Not started |
 | 4. Project | A 100 MB file opens in under 1 s; outside writes keep unsaved edits | Not started |
 | 5. Language servers | Khakha edits a real repo in each language; server memory is tracked | Not started |
@@ -53,7 +53,7 @@ These touch only `helm-editor`, so they can run alongside Phase 2's work, one at
 
 Phase 2 opens a GPUI window and edits one file in it, then measures the end-to-end budgets for the first time: keypress to pixel (NF-1), frame time while scrolling (NF-2), cold start (NF-3) and memory (NF-4).
 
-T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged: Helm opens one file from the command line, saves it, and asks before dropping unsaved changes, VS Code's keys type and edit in it, the view scrolls and follows the cursor, the window follows macOS's light and dark appearance with the editor in a framed card, and `helm-project` loads and saves files. The next tasks are T-208, input methods, and T-211, Vim in the window. T-215 has no spec yet. Arrows point from a task to the tasks that wait for it.
+T-201 (PR #74), T-202 (PR #73), T-204 (PR #85), T-205 (PR #86), T-206 (PR #89), T-214 (PR #94) and T-207 (PR #95) are merged: Helm opens one file from the command line, saves it, and asks before dropping unsaved changes, VS Code's keys type and edit in it, the view scrolls and follows the cursor, the window follows macOS's light and dark appearance with the editor in a framed card, and `helm-project` loads and saves files. T-208, input methods, is in review. The next tasks are T-209, the clipboard and the mouse, and T-211, Vim in the window. T-215 has no spec yet. Arrows point from a task to the tasks that wait for it.
 
 ```mermaid
 flowchart TB
@@ -74,11 +74,12 @@ flowchart TB
     gate --> t201 & t202
     t201 & t202 --> t204
     t204 --> t205 --> t206
-    t206 --> t214 --> t215
+    t206 --> t214
+    t209 --> t215
     t202 & t214 --> t207
     t207 --> t208 --> t209
     t207 --> t211
-    t208 & t209 & t211 --> t213
+    t208 & t209 & t211 & t215 --> t213
 ```
 
 T-201 answered Phase 2's open question: GPUI's test support and a native Metal first frame both run on GitHub's standard `macos-latest` runner (PR #74). gpui's license exceptions are settled ([ADR 0021](docs/adr/0021-gpui-license-exceptions-by-name.md)).

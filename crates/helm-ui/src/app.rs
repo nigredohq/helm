@@ -3,12 +3,14 @@
 use std::time::Instant;
 
 use gpui::{
-    App, AppContext, Application, Bounds, Context, Entity, FocusHandle, FontWeight,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled, TitlebarOptions,
-    Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, div, point,
-    prelude::FluentBuilder, px, rgb, size,
+    App, AppContext, Application, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
+    TitlebarOptions, Window, WindowAppearance, WindowBounds, WindowHandle, WindowOptions, canvas,
+    div, point, prelude::FluentBuilder, px, rgb, size,
 };
-use helm_editor::{Dispatcher, Editor, KeyState, Motion, Resolution, Session};
+use helm_editor::{
+    Dispatcher, Editor, KeyEvent, KeyState, Motion, Resolution, Session, editor_commands,
+};
 use helm_project::ui_thread;
 use helm_text::{Buffer, BufferSet, FileFormat, LineEndings, Snapshot};
 
@@ -120,9 +122,10 @@ impl RootView {
 
         let focus = cx.focus_handle();
         window.focus(&focus);
-        cx.observe_window_activation(window, |root, window, _| {
+        cx.observe_window_activation(window, |root, window, cx| {
             if !window.is_window_active() {
                 root.keys.cancel();
+                root.cancel_marked(cx);
             }
         })
         .detach();
@@ -172,11 +175,11 @@ impl RootView {
         }
     }
 
-    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, down: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.files.prompt.is_some() {
-            match event.keystroke.key.as_str() {
+            match down.keystroke.key.as_str() {
                 // A Return held since before the prompt opened answers nothing.
-                "enter" if !event.is_held => self.answer(Answer::Save, window, cx),
+                "enter" if !down.is_held => self.answer(Answer::Save, window, cx),
                 "escape" => self.answer(Answer::Cancel, window, cx),
                 _ => {}
             }
@@ -187,30 +190,64 @@ impl RootView {
             cx.stop_propagation();
             return;
         }
-        let Some(event) = key_event(&event.keystroke, window.capslock().on) else {
+        if self.view.read(cx).marked().is_some() {
+            // The input method has had the key already, and passed it on.
+            if down.keystroke.key == "escape" {
+                self.cancel_marked(cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
+        let Some(event) = key_event(&down.keystroke, window.capslock().on) else {
             return;
         };
+        // A key that only types goes on to macOS, whose input method may
+        // compose with it. The text comes back to `replace_text_in_range`.
+        // `resolve` changes the state, so this asks with a copy.
+        let resolution = self.dispatcher.resolve(&mut self.keys.clone(), &event, &[]);
+        if matches!(resolution, Resolution::Run(run) if run.command.as_str() == editor_commands::INSERT)
+        {
+            return;
+        }
+        // GPUI gives a key that goes on from here to the text input too. It
+        // has text for an unbound Tab, which types nothing in Helm.
+        let command_key = event.text.is_none() && down.keystroke.key_char.is_some();
+        if self.dispatch(&event, window, cx) || command_key {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Runs what `event` is bound to, or types its text. Returns whether it
+    /// did either. If not, the platform may have a use for the key.
+    pub(crate) fn dispatch(
+        &mut self,
+        event: &KeyEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         // GPUI's event has no time of its own. The executor's clock is the
         // system's, and tests can move it.
         let now = cx.background_executor().now();
         self.editor.set_time(now.duration_since(self.started));
         let dispatched = self.dispatcher.dispatch_in(
             &mut self.keys,
-            &event,
+            event,
             &[],
             &mut self.editor,
             &mut self.set,
             &mut self.session,
         );
         match dispatched {
-            // The platform may have a use for it.
-            Ok((Resolution::Unbound, _)) => return,
+            Ok((Resolution::Unbound, _)) => return false,
             Ok((resolution, requests)) => {
                 self.carry_out(requests, window, cx);
-                if let Resolution::Run(invocation) = resolution
-                    && let Some(command) = input::page_command(invocation.command.as_str())
-                {
-                    self.page(command, cx);
+                if let Resolution::Run(invocation) = resolution {
+                    let id = invocation.command.as_str();
+                    if let Some(command) = input::page_command(id) {
+                        self.page(command, cx);
+                    } else if id == input::EMOJI_PICKER {
+                        window.show_character_palette();
+                    }
                 }
             }
             Err(error) => {
@@ -219,14 +256,13 @@ impl RootView {
                 }
             }
         }
-        // GPUI gives a key that goes on from here to the text input too.
-        cx.stop_propagation();
         // The first edit takes the place of the error.
         if self.files.open_error.is_some() && self.modified() {
             self.files.open_error = None;
             cx.notify();
         }
         self.show_changes(cx);
+        true
     }
 
     /// Moves every cursor by one viewport of lines, and the view with them.
@@ -251,7 +287,7 @@ impl RootView {
 
     /// If the text or the selections differ from what the view has, redraws
     /// and scrolls the primary cursor into view.
-    fn show_changes(&self, cx: &mut Context<Self>) {
+    pub(crate) fn show_changes(&self, cx: &mut Context<Self>) {
         let snapshot = self
             .set
             .snapshot(self.editor.buffer())
@@ -288,6 +324,7 @@ impl Render for RootView {
         }
         let view = self.view.clone();
         let status = self.files.status.clone();
+        let (root, focus) = (cx.entity(), self.focus.clone());
         let content = match self.files.open_error.clone() {
             Some(error) => div()
                 .debug_selector(|| "launch-error".into())
@@ -305,6 +342,16 @@ impl Render for RootView {
             .bg(rgb(self.theme.ground))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
+            // It draws nothing. GPUI takes the input handler while painting.
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, cx| {
+                        window.handle_input(&focus, ElementInputHandler::new(bounds, root), cx);
+                    },
+                )
+                .absolute(),
+            )
             .child(
                 div()
                     .debug_selector(|| "title-row".into())

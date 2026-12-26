@@ -65,10 +65,21 @@ cargo test --workspace --locked
 cargo fmt --all --check                                         # cargo fmt has no --workspace flag; --all is its equivalent
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo deny --all-features --locked check                        # licenses, advisories, bans and sources, from deny.toml
-cargo bench -p helm-bench --locked                              # benchmarks; budgets are in crates/helm-bench/budgets.toml
+cargo test -p helm-bench -p helm-project --benches --locked     # runs each benchmark once, untimed; CI does the timing
 ```
 
-CI runs the benchmarks on the PR's base commit and on its head, alternating for three rounds on one runner, and `bench-compare` checks the fastest of each side's three medians against `budgets.toml`. A local `cargo bench` run only shows that the benchmarks build and run.
+CI runs the benchmarks on the PR's base commit and on its head, alternating for three rounds on one runner, and `bench-compare` checks the fastest of each side's three medians against `budgets.toml`. The local command only shows that the benchmarks build and run. It reuses the test build, where `cargo bench` builds GPUI again in release mode. Use `cargo bench` only to measure something, and name the benchmark: `cargo bench -p helm-bench --locked --bench vim`.
+
+### Sharing the machine
+
+Khakha's Mac has 8 GB of memory, and several agents work on it at once.
+
+- Run one cargo build, test, clippy or bench command at a time, across all the agents you start. Cargo already uses every core.
+- While you work, test only what you changed: `cargo test -p helm-editor --locked --test vim_objects`. Run the whole workspace once, before you report.
+- A reviewer reads the results you give it for the commit under review, and runs only the tests that check its own findings. It builds in one target folder, not a new one per round.
+- Before timing anything, check `uptime` and `sysctl vm.swapusage`. If the load is above 4 or swap is growing, say so next to the number.
+- In a new worktree, copy a built `target` folder before the first build: `cp -cR <other worktree>/target target && cargo clean --workspace`. The copy takes no disk space until files change. The `cargo clean` is required: it removes Helm's own crates, which could otherwise be stale.
+- When a PR merges, run `cargo clean` in its worktree. A worktree's `target` folder is 1 to 15 GB.
 
 ## Commits
 
