@@ -31,7 +31,7 @@ flowchart TB
 2. Post your plan on the task's issue or PR before writing code, and wait for Khakha's go-ahead.
 3. Don't edit the task's acceptance tests or any perf budget. If one looks wrong, say so in the PR description.
 4. When the spec doesn't settle a case, stop and ask. Give the options and the one you'd pick.
-5. Run every command in AGENTS.md: build, test, fmt, clippy with warnings as errors, `cargo deny` and `cargo bench -p helm-bench`.
+5. Run every command in AGENTS.md: build, test, fmt, clippy with warnings as errors, `cargo deny` and `cargo test -p helm-bench -p helm-project --benches`.
 6. Open a draft PR with the [PR template](.github/pull_request_template.md) filled in. Mark it ready once CI is green.
 7. When Khakha makes a design call for your PR, add an ADR for it in `docs/adr/`, using the template in its README.
 
