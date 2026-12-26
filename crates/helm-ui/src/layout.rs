@@ -230,6 +230,19 @@ pub fn drawn_cursor(
     } else {
         style == CursorStyle::Block && column >= text.len()
     };
+    Ok(DrawnCursor {
+        line,
+        range: block_range(text, column, before),
+    })
+}
+
+/// The byte columns of the character a block is on: the one at byte column
+/// `column` of `text`, or the one before it.
+///
+/// Not generic, so that `char_width` stays private to the crate. rustc exports
+/// what a public generic function calls, and on Linux [`display_column`] then
+/// calls it through a pointer, once for each character.
+fn block_range(text: &str, column: usize, before: bool) -> Range<usize> {
     // A mark, such as an accent, is drawn on the character before it, and what
     // follows a zero-width joiner is drawn with what comes before it.
     let joined = |at: usize| {
@@ -256,10 +269,7 @@ pub fn drawn_cursor(
     while end < text.len() && joined(end) {
         end = next(end);
     }
-    Ok(DrawnCursor {
-        line,
-        range: at..end,
-    })
+    at..end
 }
 
 /// The cursors drawn on the lines in `visible`. One elsewhere costs no text
