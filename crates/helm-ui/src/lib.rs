@@ -13,9 +13,9 @@
 //!
 //! # The window
 //!
-//! One window, titled [`WINDOW_TITLE`], [`DEFAULT_WINDOW_SIZE`] points in
-//! size, centred on the main display. Helm draws its title row, with macOS's
-//! window buttons on top. The editor view is in a card below it.
+//! One window, [`DEFAULT_WINDOW_SIZE`] points in size, centred on the main
+//! display. Its title for macOS is the file's name, or [`WINDOW_TITLE`] if it
+//! has no file. Helm draws its title row, with macOS's window buttons on top. The editor view is in a card below it.
 //!
 //! # The editor view (T-204)
 //!
@@ -131,6 +131,11 @@
 //! the following request. NF-3 times process exit after this submission.
 //! GPUI exposes no callback for the moment the display shows the frame.
 //!
+//! # Timing keys and frames (T-213)
+//!
+//! With the `perf-probe` feature, `perf_probe` runs a script in the real app
+//! and reports how long each key or frame took. No shipped build has it.
+//!
 //! # How the app quits on macOS
 //!
 //! GPUI 0.2.2 quits by sending `terminate:` to `NSApplication`, and AppKit
@@ -169,6 +174,9 @@ mod ime;
 #[cfg(target_os = "macos")]
 mod input;
 
+#[cfg(feature = "perf-probe")]
+pub mod perf_probe;
+
 #[cfg(target_os = "macos")]
 mod mouse;
 
@@ -182,7 +190,7 @@ mod vim;
 #[doc(hidden)]
 pub mod test_support;
 
-/// The window's title.
+/// The window's title while it has no file.
 pub const WINDOW_TITLE: &str = "Helm";
 
 /// The window's default content size in points, width then height.

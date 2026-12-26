@@ -229,6 +229,7 @@ class Editor:
     key = ""
     name = ""
     optional = False  # skipped without a column when it isn't installed
+    skips = {}        # scenarios the editor can't do yet, and what its cells say
 
     def available(self) -> str:
         """Empty when the editor can run, else the reason it can't."""
@@ -307,6 +308,8 @@ class Zed(Editor):
 
 class Helm(Editor):
     key, name = "helm", "Helm"
+    # Given a folder, Helm opens a window that shows an error.
+    skips = {"folder": "can't open a folder yet"}
 
     def available(self):
         return "" if HELM_BIN.exists() else f"{HELM_BIN} not found; run ./run.sh, which builds it"
@@ -496,15 +499,14 @@ class Session:
         # default temp directory is too long for it.
         self.scratch = Path(tempfile.mkdtemp(prefix=f"bc-{editor.key}-", dir="/tmp"))
         self.template = self.scratch / "t"
-        self.entry = {"name": editor.name, "version": editor.version()}
+        self.entry = {"name": editor.name, "version": editor.version(), "skips": editor.skips}
         self.samples = {key: [] for key in UNITS}
         self.launches = []
         self.notes = []
 
     def probe(self) -> bool:
         """Does the editor open a window at all? An installed editor that fails
-        gets two more tries; Helm without a window is expected until T-201
-        lands, and is reported as not built yet."""
+        gets two more tries."""
         for attempt in range(3):
             p = winwatch_once(self.editor.command(self.scratch / f"p{attempt}"))
             kill_all(running(process_tree(p["pid"])))
@@ -512,7 +514,7 @@ class Session:
             if "window_ms" in p:
                 return True
         if p.get("exited_without_window"):
-            self.entry["status"] = "not built yet" if self.editor.key == "helm" else "failed"
+            self.entry["status"] = "failed"
             self.entry["reason"] = f"the process exited with status {p.get('exit_status')} without opening a window"
         else:
             self.entry["status"] = "failed"
@@ -668,7 +670,7 @@ def cmd_run(args) -> None:
         for s in order:
             for scenario, label, long in SCENARIOS:
                 wanted = args.long_runs if long else args.runs
-                if round_no > wanted:
+                if round_no > wanted or scenario in s.editor.skips:
                     continue
                 print(f"round {round_no} of {rounds} (0 is the warm-up): {s.editor.name}, {label}",
                       file=sys.stderr)
@@ -700,6 +702,9 @@ def fmt(value: float, unit: str) -> str:
 def cell(entry: dict, key: str, unit: str) -> str:
     if entry.get("status") != "measured":
         return entry.get("status", "not measured")
+    scenario = next(sc for k, sc, _, _, _ in METRICS if k == key)
+    if scenario in entry.get("skips", {}):
+        return entry["skips"][scenario]
     m = entry["metrics"].get(key)
     if not m:
         return "failed, see the results file"

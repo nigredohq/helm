@@ -251,7 +251,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
     }
 
     /// Where the view is scrolled to.
-    #[cfg(feature = "test-support")]
+    #[cfg(any(feature = "test-support", feature = "perf-probe"))]
     pub(crate) fn scroll(&self) -> ScrollPosition {
         self.scroll
     }

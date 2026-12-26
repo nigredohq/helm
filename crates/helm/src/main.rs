@@ -4,13 +4,22 @@ mod settings;
 
 use std::{env, process::ExitCode};
 
-use helm_ui::RunOptions;
+#[cfg(feature = "perf-probe")]
+use helm_ui::perf_probe::{self, Script};
+use helm_ui::{RunError, RunOptions};
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     if args == ["--version"] {
         println!("helm {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
+    }
+    #[cfg(feature = "perf-probe")]
+    if let [flag, name, path] = args.as_slice()
+        && flag == "--perf-script"
+        && let Some(script) = name.to_str().and_then(Script::from_name)
+    {
+        return exit_code(perf_probe::run(script, path.into()));
     }
     let mut options = RunOptions {
         settings: settings::source(),
@@ -27,7 +36,11 @@ fn main() -> ExitCode {
         }
     }
 
-    match helm_ui::run(options) {
+    exit_code(helm_ui::run(options))
+}
+
+fn exit_code(result: Result<(), RunError>) -> ExitCode {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

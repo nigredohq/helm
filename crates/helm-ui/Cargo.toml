@@ -15,6 +15,9 @@ workspace = true
 # tests. Only helm-ui's dev-dependency on itself turns it on. It is not part
 # of helm-ui's public interface, and helm never enables it.
 test-support = ["gpui/test-support"]
+# T-213: builds `helm_ui::perf_probe`, which times keys and frames in a
+# scripted run. Off by default, so a shipped build has no script runner.
+perf-probe = []
 
 [dependencies]
 helm-text = { path = "../helm-text" }
@@ -37,11 +40,11 @@ gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-helm-ui = { path = ".", features = ["test-support"] }
+helm-ui = { path = ".", features = ["test-support", "perf-probe"] }
 # T-207: temporary directories for the save tests. Already in Cargo.lock.
 tempfile = "=3.27.0"
 
-# T-207: these two run the real app, which needs the process's main thread.
+# T-207 and T-213: these run the real app, which needs the process's main thread.
 # The test harness runs tests on other threads.
 [[test]]
 name = "no_ui_wait"
@@ -49,4 +52,8 @@ harness = false
 
 [[test]]
 name = "ui_thread_marked"
+harness = false
+
+[[test]]
+name = "perf_probe"
 harness = false

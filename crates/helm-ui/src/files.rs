@@ -87,6 +87,13 @@ impl RootView {
         }
     }
 
+    /// Gives macOS the file's name for its own lists of windows.
+    fn name_window(&self, window: &mut Window) {
+        if let Some(path) = &self.files.path {
+            window.set_window_title(&file_name(path));
+        }
+    }
+
     /// The question the save prompt asks, if it is open.
     pub(crate) fn question(&self) -> Option<String> {
         let to = self.files.prompt.as_ref()?;
@@ -214,6 +221,7 @@ impl RootView {
                         }
                     }
                 }
+                root.name_window(window);
                 cx.notify();
                 root.run_queue(window, cx);
             });
@@ -307,6 +315,7 @@ impl RootView {
                         root.failed(error, cx);
                     }
                 }
+                root.name_window(window);
                 cx.notify();
                 root.run_queue(window, cx);
             });

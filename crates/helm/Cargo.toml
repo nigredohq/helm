@@ -10,6 +10,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# T-213: adds `helm --perf-script <type|scroll> <file>`. Off by default.
+perf-probe = ["helm-ui/perf-probe"]
+
 [dependencies]
 helm-ui = { path = "../helm-ui" }
 # T-211: the settings file (ST-1). helm-bench already builds this version.
