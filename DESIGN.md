@@ -30,7 +30,7 @@ If the canvas and a decision record disagree, the decision record wins. If a tas
 
 | Canvas token | Used for |
 | --- | --- |
-| `--color-ground` | The window's background, and an inactive split pane |
+| `--color-ground` | The window's background, an inactive split pane, and the current line |
 | `--color-surface` | The editor's background and floating panels |
 | `--color-sunken` | The active row in a list |
 | `--color-line` | Borders and dividers |
@@ -45,7 +45,7 @@ If the canvas and a decision record disagree, the decision record wins. If a tas
 | `--color-changed` | Files with uncommitted changes |
 | `--color-syntax-keyword`, `--color-syntax-string`, `--color-syntax-type` | Code |
 
-Text needs a contrast of at least 4.5 to 1 on each background it is drawn on. `crates/helm-ui/tests/theme.rs`, which T-214 adds, checks it for `ink`.
+Text needs a contrast of at least 4.5 to 1 on each background it is drawn on. `crates/helm-ui/tests/theme.rs`, which T-214 adds, checks it for `ink`. Line numbers are the exception, because the current line's number is in `ink`.
 
 ## Sizes, in points
 

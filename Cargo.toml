@@ -13,3 +13,30 @@ rust-version = "1.99.0"
 # that list replaces `workspace = true` in its own [lints] table.
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# `cargo build` and `cargo test` only: release and bench builds don't read
+# this. Debug assertions and overflow checks stay on in every crate.
+#
+# Backtraces need line tables. Full debug info for a debugger made each
+# worktree's target folder larger and linking slower. To step through code,
+# build with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The property tests spend their time in these four crates. Unoptimised,
+# helm-editor's vim_oracle and chunk_motions were more than half of the
+# workspace's test time.
+[profile.dev.package.ropey]
+opt-level = 3
+
+[profile.dev.package.str_indices]
+opt-level = 3
+
+[profile.dev.package.helm-text]
+opt-level = 1
+
+[profile.dev.package.helm-editor]
+opt-level = 1

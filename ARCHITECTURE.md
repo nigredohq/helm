@@ -49,7 +49,7 @@ flowchart TB
 | `helm-text` | 1 | `TextBuffer` trait, `Buffer` over ropey, `BufferSet`, `Transaction`, `Snapshot`, `FileFormat` |
 | `helm-editor` | 1 | `Selections`, `Editor`, `CommandRegistry`, `Keymap`, `Dispatcher`, `Session`, the `vim` and `vscode` keymaps |
 | `helm-bench` | 0 | criterion benchmarks and `bench-compare` |
-| `helm` | 0 | `main.rs`: startup flags, starts `helm-ui` |
+| `helm` | 0 | `main.rs`: startup flags, starts `helm-ui`. `settings.rs`: finds and parses the settings file |
 | `helm-ui` | 2 | Window, views, input, rendering |
 | `helm-syntax` | 3 | tree-sitter |
 | `helm-project` | 4 | File IO, watching, search, git |
@@ -81,7 +81,7 @@ flowchart TB
 
 ## How a keypress becomes text
 
-Everything from the key event to the redraw is built and tested. `helm-ui` carries out the `Save`, `Close` and `Open` requests. Input methods, the mouse and the clipboard arrive later in Phase 2 (T-208 and T-209).
+Everything from the key event to the redraw is built and tested. `helm-ui` carries out the `Save`, `Close` and `Open` requests. A key that only types goes to macOS first, so an input method can compose with it, and the text it commits comes back as a `KeyEvent`. The mouse sets the selections directly, and `helm-ui` carries out `SetClipboard` and copies macOS's clipboard into the register `+` when it has changed.
 
 ```mermaid
 sequenceDiagram
