@@ -1,15 +1,16 @@
 //! The editor view: draws the visible lines of one buffer, with its cursors
-//! and selections (T-204), and scrolls (T-206).
+//! and selections (T-204), scrolls (T-206), and shows marked text (T-208).
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, IntoElement, ParentElement, Pixels, Render,
-    ScrollWheelEvent, ShapedLine, Styled, TextRun, Window, canvas, div, fill, font, point, px, rgb,
-    size,
+    App, Bounds, ContentMask, Context, IntoElement, ParentElement, Pixels, Point, Render,
+    ScrollWheelEvent, ShapedLine, Styled, TextRun, UnderlineStyle, Window, canvas, div, fill, font,
+    point, px, rgb, size,
 };
-use helm_editor::Selections;
-use helm_text::{TextBuffer, Version};
+use helm_editor::{Selection, Selections};
+use helm_text::{TextBuffer, TextError, Version};
 
 use crate::layout::{
     LINE_HEIGHT, ScrollPosition, TAB_WIDTH, char_width, selection_pieces, visible_lines,
@@ -34,6 +35,10 @@ pub struct EditorView<B> {
     selections: Selections,
     scroll: ScrollPosition,
     theme: Theme,
+    /// What an input method is composing, drawn where each selection starts.
+    marked: Option<Marked>,
+    /// The viewport's top left corner in the window when it was last drawn.
+    origin: Point<Pixels>,
     /// The viewport's height in points when the view was last drawn.
     height: f32,
     /// The lines of the last frame, by line index.
@@ -42,6 +47,15 @@ pub struct EditorView<B> {
     lines_version: Version,
     #[cfg(feature = "test-support")]
     shaped: Vec<usize>,
+}
+
+/// Text an input method is composing (T-208). The buffer doesn't have it.
+pub(crate) struct Marked {
+    pub(crate) text: String,
+    /// The bytes of `text` the input method selects. The cursor is at the end.
+    pub(crate) selected: Range<usize>,
+    /// The editor's selections before the composition, for a cancel.
+    pub(crate) selections: Selections,
 }
 
 /// One line, shaped.
@@ -62,6 +76,8 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             selections,
             scroll: ScrollPosition::default(),
             theme: Theme::LIGHT,
+            marked: None,
+            origin: Point::default(),
             height: 0.0,
             lines: HashMap::new(),
             lines_version: version,
@@ -91,6 +107,44 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         // A shaped line holds its color.
         self.lines.clear();
         cx.notify();
+    }
+
+    /// The text being composed, if any.
+    pub(crate) fn marked(&self) -> Option<&Marked> {
+        self.marked.as_ref()
+    }
+
+    /// Shows `marked` as the text being composed, and returns what was.
+    pub(crate) fn set_marked(
+        &mut self,
+        marked: Option<Marked>,
+        cx: &mut Context<Self>,
+    ) -> Option<Marked> {
+        if self.marked.is_some() || marked.is_some() {
+            cx.notify();
+        }
+        std::mem::replace(&mut self.marked, marked)
+    }
+
+    /// Where the bytes `range` of `text` are in the window, as far as its
+    /// first line. `text` is the view's, with the marked text in it.
+    pub(crate) fn bounds_for(
+        &self,
+        text: &impl TextBuffer,
+        range: Range<usize>,
+        window: &Window,
+    ) -> Result<Bounds<Pixels>, TextError> {
+        let index = text.byte_to_line(range.start)?;
+        let start = text.line_to_byte(index)?;
+        // The last frame's lines may be older than `text`.
+        let line = Line::shape(text.line(index)?, self.theme.ink, window);
+        let (left, right) = (line.x(range.start - start), line.x(range.end - start));
+        let rows = index as f32 - self.scroll.line as f32;
+        let top = px(rows * LINE_HEIGHT - self.scroll.offset);
+        Ok(Bounds::new(
+            self.origin + point(left, top),
+            size(right - left, px(LINE_HEIGHT)),
+        ))
     }
 
     /// Whether the view already has this version and these selections.
@@ -133,11 +187,18 @@ impl<B: TextBuffer + 'static> EditorView<B> {
         }
     }
 
-    /// Scrolls the primary cursor into view if it isn't.
+    /// Scrolls the primary cursor into view if it isn't. While text is marked,
+    /// the cursor is in that, at the selection's start.
     pub(crate) fn show_cursor(&mut self, cx: &mut Context<Self>) {
+        let primary = self.selections.primary();
+        let cursor = if self.marked.is_some() {
+            primary.start()
+        } else {
+            primary.head
+        };
         let line = self
             .buffer
-            .byte_to_line(self.selections.primary().head)
+            .byte_to_line(cursor)
             .expect("the selections are in the buffer's text");
         let len_lines = self.buffer.len_lines();
         let scroll = self
@@ -160,6 +221,7 @@ impl<B: TextBuffer + 'static> EditorView<B> {
 
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let len_lines = self.buffer.len_lines();
+        self.origin = bounds.origin;
         self.height = f32::from(bounds.size.height);
         // The window's height or the text may have changed since the scroll.
         self.scroll = self
@@ -212,16 +274,36 @@ impl<B: TextBuffer + 'static> EditorView<B> {
             }
             window.paint_quad(bar(piece.line, left, right - left, self.theme.selection));
         }
-        for line in visible {
-            let origin = point(bounds.left(), top(line));
-            let painted = self.lines[&line]
-                .shaped
-                .paint(origin, px(LINE_HEIGHT), window, cx);
+        let paint = |text: &ShapedLine, line, x, window: &mut Window, cx: &mut App| {
+            let origin = point(bounds.left() + x, top(line));
+            let painted = text.paint(origin, px(LINE_HEIGHT), window, cx);
             if let Err(error) = painted
                 && cfg!(debug_assertions)
             {
                 eprintln!("helm: line {line} was not drawn: {error}");
             }
+        };
+        for line in visible.clone() {
+            paint(&self.lines[&line].shaped, line, px(0.0), window, cx);
+        }
+        if let Some(marked) = &self.marked {
+            // Over the text, where the commit will put it.
+            let text = marked.shape(self.theme.ink, window);
+            let cursor = text.x_for_index(marked.selected.end);
+            let all = self.selections.as_slice().iter();
+            let starts = all.map(|selection| Selection::cursor(selection.start()));
+            let starts = Selections::new(starts.collect(), self.selections.primary_index())
+                .expect("as many as there were");
+            let pieces = selection_pieces(&self.buffer, &starts, visible)
+                .expect("the selections are in the buffer's text");
+            for piece in pieces {
+                let x = self.lines[&piece.line].x(piece.range.start);
+                window.paint_quad(bar(piece.line, x, text.width, self.theme.surface));
+                paint(&text, piece.line, x, window, cx);
+                let x = x + cursor;
+                window.paint_quad(bar(piece.line, x, px(CURSOR_WIDTH), self.theme.ink));
+            }
+            return;
         }
         for piece in &pieces {
             if let Some(cursor) = piece.cursor {
@@ -251,20 +333,42 @@ impl<B: TextBuffer + 'static> Render for EditorView<B> {
     }
 }
 
+/// `text`, which has no line break, in the editor's font.
+fn shape(
+    text: String,
+    color: u32,
+    underline: Option<UnderlineStyle>,
+    window: &Window,
+) -> ShapedLine {
+    let run = TextRun {
+        len: text.len(),
+        font: font(FONT_FAMILY),
+        color: rgb(color).into(),
+        background_color: None,
+        underline,
+        strikethrough: None,
+    };
+    window
+        .text_system()
+        .shape_line(text.into(), px(FONT_SIZE), &[run], None)
+}
+
+impl Marked {
+    fn shape(&self, color: u32, window: &Window) -> ShapedLine {
+        let underline = UnderlineStyle {
+            thickness: px(1.0),
+            ..UnderlineStyle::default()
+        };
+        // GPUI shapes no line break. A space is one byte too.
+        let text = self.text.replace(['\r', '\n'], " ");
+        shape(text, color, Some(underline), window)
+    }
+}
+
 impl Line {
     fn shape(text: String, color: u32, window: &Window) -> Self {
         let expanded = expand_tabs(without_line_break(&text));
-        let run = TextRun {
-            len: expanded.len(),
-            font: font(FONT_FAMILY),
-            color: rgb(color).into(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let shaped = window
-            .text_system()
-            .shape_line(expanded.into(), px(FONT_SIZE), &[run], None);
+        let shaped = shape(expanded, color, None, window);
         Self { text, shaped }
     }
 
